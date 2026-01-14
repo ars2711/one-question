@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin Login • One Honest Question</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <div>
+          <h1 class="title">Admin</h1>
+          <p class="subtitle">Sign in to update the weekly question.</p>
+        </div>
+      </header>
+
+      <section class="card" aria-labelledby="login-heading">
+        <h2 id="login-heading" class="card__title">Login</h2>
+        <p class="trust-note">This area is private.</p>
+
+        <form class="form" method="post" action="/admin/login">
+          <input type="hidden" name="csrf" value="{{ csrf }}" />
+
+          <label class="label" for="password">Admin password</label>
+          <input
+            id="password"
+            name="password"
+            class="input"
+            type="password"
+            required
+          />
+
+          <button class="button" type="submit">Sign in</button>
+
+          {% if error %}
+          <p class="status is-error" role="status">{{ error }}</p>
+          {% endif %}
+        </form>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+*.pyo
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Local secrets / env
+.env
+.env.*
+!.env.example
+
+# SQLite / local data
+*.sqlite
+*.sqlite3
+*.db
+backend/one_honest_question.sqlite
+
+# Logs
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Build artifacts (just in case)
+dist/
+build/

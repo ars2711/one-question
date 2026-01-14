@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <meta name="theme-color" content="#0f1115" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <title>One Question</title>
+    <link
+      id="favicon"
+      rel="icon"
+      type="image/svg+xml"
+      href="/static/icon.svg"
+    />
+    <link rel="manifest" href="/static/manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Playfair+Display:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css"
+    />
+    <link rel="stylesheet" href="/static/styles.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="logo">
+        <span class="logo-mark">1Q</span>
+        <h1 class="logo-text" data-i18n="appTitle">One Question</h1>
+      </div>
+      <div class="header-controls">
+        <label class="lang-select" for="language-select">
+          <span class="sr-only" data-i18n="language">Language</span>
+          <i class="bi bi-translate" aria-hidden="true"></i>
+          <select
+            id="language-select"
+            class="lang-dropdown"
+            aria-label="Language"
+            data-i18n-aria-label="language"
+          ></select>
+        </label>
+        <button
+          id="install-btn"
+          class="icon-btn hidden"
+          aria-label="Install App"
+          data-i18n-aria-label="installApp"
+          type="button"
+        >
+          <i class="bi bi-download" aria-hidden="true"></i>
+        </button>
+        <div id="countdown-wrap" class="countdown hidden">
+          <span
+            id="countdown-label"
+            class="countdown-label"
+            data-i18n="countdown"
+            >Reveals in</span
+          >
+          <span id="countdown-meta" class="countdown-meta"></span>
+          <span id="countdown-timer" class="countdown-value">--:--:--</span>
+        </div>
+        <button
+          id="mode-toggle"
+          class="icon-btn"
+          aria-label="Dark/Light"
+          data-i18n-aria-label="toggleMode"
+          type="button"
+        >
+          <i class="bi bi-moon-stars-fill icon-moon" aria-hidden="true"></i>
+          <i class="bi bi-brightness-high-fill icon-sun" aria-hidden="true"></i>
+        </button>
+        <button
+          id="theme-toggle"
+          class="icon-btn"
+          aria-label="Theme"
+          data-i18n-aria-label="toggleTheme"
+          type="button"
+        >
+          <i class="bi bi-palette2" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- Loading State -->
+      <div id="loader" class="loader-overlay">
+        <div class="spinner"></div>
+      </div>
+
+      <!-- Active Question Section -->
+      <section
+        id="question-card"
+        class="card question-card"
+        data-aos="fade-up"
+        data-aos-duration="700"
+      >
+        <div class="card-header">
+          <span id="week-badge" class="badge" data-i18n="thisWeek"
+            >This Week</span
+          >
+          <span id="lock-status" class="lock-status hidden" data-i18n="locked"
+            >Locked</span
+          >
+        </div>
+
+        <h2 id="question-text" class="main-question"></h2>
+
+        <form id="response-form" class="response-form hidden">
+          <!-- Input Types (toggled via JS) -->
+          <div id="free-text-wrap" class="input-group">
+            <label
+              class="sr-only"
+              for="response-input"
+              data-i18n="yourResponseLabel"
+              >Your response</label
+            >
+            <textarea
+              id="response-input"
+              class="modern-textarea"
+              rows="4"
+              maxlength="280"
+              data-i18n-placeholder="responsePlaceholder"
+              placeholder="Speak your mind..."
+            ></textarea>
+            <div class="char-count"><span id="char-current">0</span>/280</div>
+          </div>
+
+          <div id="mc-wrap" class="input-group hidden">
+            <div id="mc-options" class="mc-grid"></div>
+          </div>
+
+          <div id="scale-wrap" class="input-group hidden">
+            <div class="scale-track">
+              <div class="scale-line"></div>
+              <div id="scale-options" class="scale-buttons">
+                <button type="button" class="scale-btn" data-scale="1">
+                  1
+                </button>
+                <button type="button" class="scale-btn" data-scale="2">
+                  2
+                </button>
+                <button type="button" class="scale-btn" data-scale="3">
+                  3
+                </button>
+                <button type="button" class="scale-btn" data-scale="4">
+                  4
+                </button>
+                <button type="button" class="scale-btn" data-scale="5">
+                  5
+                </button>
+              </div>
+            </div>
+            <div class="scale-labels">
+              <span data-i18n="low">Low</span>
+              <span data-i18n="high">High</span>
+            </div>
+          </div>
+
+          <!-- Footer Actions -->
+          <div class="form-footer">
+            <div class="optional-field combobox">
+              <label
+                class="sr-only"
+                for="country-input"
+                data-i18n="countryLabel"
+                >Country</label
+              >
+              <input
+                id="country-input"
+                class="minimal-input"
+                data-i18n-placeholder="countryPlaceholder"
+                placeholder="Country (optional)"
+                maxlength="80"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="country-listbox"
+              />
+              <div
+                id="country-listbox"
+                class="combo-list hidden"
+                role="listbox"
+              ></div>
+            </div>
+
+            <div class="optional-field combobox">
+              <label class="sr-only" for="city-input" data-i18n="cityLabel"
+                >City</label
+              >
+              <input
+                id="city-input"
+                class="minimal-input"
+                data-i18n-placeholder="cityPlaceholder"
+                placeholder="City (optional)"
+                maxlength="80"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="city-listbox"
+              />
+              <div
+                id="city-listbox"
+                class="combo-list hidden"
+                role="listbox"
+              ></div>
+            </div>
+
+            <div class="optional-field">
+              <label class="sr-only" for="age-input" data-i18n="ageLabel"
+                >Age</label
+              >
+              <input
+                id="age-input"
+                class="minimal-input"
+                type="number"
+                inputmode="numeric"
+                data-i18n-placeholder="agePlaceholder"
+                placeholder="Age (optional)"
+                min="0"
+                max="125"
+              />
+            </div>
+
+            <div class="optional-field combobox">
+              <label class="sr-only" for="gender-input" data-i18n="genderLabel"
+                >Gender</label
+              >
+              <input
+                id="gender-input"
+                class="minimal-input"
+                data-i18n-placeholder="genderPlaceholder"
+                placeholder="Gender (optional)"
+                maxlength="40"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="gender-listbox"
+              />
+              <div
+                id="gender-listbox"
+                class="combo-list hidden"
+                role="listbox"
+              ></div>
+            </div>
+
+            <button id="submit-btn" class="primary-btn" type="submit">
+              <span class="btn-text"
+                ><span data-i18n="submit">Submit Answer</span></span
+              >
+              <div class="btn-fill"></div>
+            </button>
+          </div>
+          <p id="submit-status" class="status-msg"></p>
+          <p class="privacy-note">
+            <i class="bi bi-shield-check" aria-hidden="true"></i>
+            <span data-i18n="privacy">Anonymous. Aggregated. Safe.</span>
+          </p>
+        </form>
+
+        <div id="already-answered-all" class="already-answered hidden">
+          <p data-i18n="alreadyAnswered">
+            You’ve added your voice to the collective.
+          </p>
+          <button
+            id="scroll-to-results"
+            class="link-btn"
+            data-i18n="seeCompare"
+          >
+            See how you compare ↓
+          </button>
+        </div>
+      </section>
+
+      <!-- Results Section (Locked initially) -->
+      <section
+        id="results-section"
+        class="results-section hidden"
+        data-aos="fade-up"
+        data-aos-duration="700"
+      >
+        <div class="results-header">
+          <h3>
+            <i class="bi bi-bar-chart" aria-hidden="true"></i>
+            <span data-i18n="resultsTitle">The Collective Voice</span>
+          </h3>
+          <p class="subtitle" data-i18n="resultsSubtitle">
+            Here’s where you stand among the community.
+          </p>
+        </div>
+
+        <!-- Lock Gate -->
+        <div id="results-gate" class="gate-overlay hidden">
+          <div class="gate-content">
+            <span class="lock-icon"
+              ><i class="bi bi-lock-fill" aria-hidden="true"></i
+            ></span>
+            <p data-i18n="unlockGate">
+              Unlock the community insights by sharing your honest answer first.
+            </p>
+          </div>
+        </div>
+
+        <div class="data-grid">
+          <!-- Stats -->
+          <div class="stat-card">
+            <span class="stat-val" id="total-responses">—</span>
+            <span class="stat-label" data-i18n="voicesHeard">Voices Heard</span>
+          </div>
+
+          <!-- Insights -->
+          <div class="stat-card wide">
+            <span class="stat-label" data-i18n="topInsight">Top Insight</span>
+            <p id="top-insight" class="insight-text" data-i18n="notEnoughData">
+              Not enough data yet.
+            </p>
+          </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-container">
+          <div class="chart-wrapper">
+            <canvas id="bar-chart"></canvas>
+          </div>
+          <div class="chart-wrapper half">
+            <canvas id="pie-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- User specific comparison (if text) -->
+        <div id="user-stand-wrap" class="user-comparison hidden">
+          <h4 data-i18n="whereYouFit">Where you fit in</h4>
+          <p id="user-match-text">
+            Based on your answer, you align with the majority.
+          </p>
+        </div>
+
+        <div id="demo-wrap" class="user-comparison hidden">
+          <h4>
+            <i class="bi bi-people" aria-hidden="true"></i>
+            <span data-i18n="demographics">Optional demographics</span>
+          </h4>
+          <p class="subtitle" data-i18n="demographicsNote">
+            Only aggregated counts are shown.
+          </p>
+          <div class="demo-grid">
+            <div class="demo-card">
+              <div class="demo-title" data-i18n="topCountries">
+                Top countries
+              </div>
+              <div id="demo-countries" class="demo-list"></div>
+            </div>
+            <div class="demo-card">
+              <div class="demo-title" data-i18n="topCities">Top cities</div>
+              <div id="demo-cities" class="demo-list"></div>
+            </div>
+            <div class="demo-card">
+              <div class="demo-title" data-i18n="gender">Gender</div>
+              <div id="demo-gender" class="demo-list"></div>
+            </div>
+            <div class="demo-card">
+              <div class="demo-title" data-i18n="age">Age</div>
+              <div id="demo-age" class="demo-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="card"
+        style="margin-top: 24px"
+        aria-labelledby="suggest-heading"
+        data-aos="fade-up"
+        data-aos-duration="700"
+      >
+        <h3 id="suggest-heading" class="suggest-title">
+          <i class="bi bi-lightbulb" aria-hidden="true"></i>
+          <span data-i18n="suggestTitle">Your Question</span>
+        </h3>
+        <p class="subtitle" data-i18n="suggestNote">
+          No usernames. If your idea gets picked, you’ll never be identified.
+        </p>
+        <form id="suggest-form" class="suggest-form">
+          <label
+            class="sr-only"
+            for="suggest-text"
+            data-i18n="questionSuggestionLabel"
+            >Question suggestion</label
+          >
+          <textarea
+            id="suggest-text"
+            class="modern-textarea"
+            rows="3"
+            maxlength="240"
+            data-i18n-placeholder="suggestPlaceholder"
+            placeholder="What’s one question you’d love everyone to answer?"
+          ></textarea>
+
+          <div class="suggest-row">
+            <label
+              class="sr-only"
+              for="suggest-type"
+              data-i18n="suggestedTypeLabel"
+              >Suggested type</label
+            >
+            <select
+              id="suggest-type"
+              class="lang-dropdown"
+              aria-label="Suggested type"
+              data-i18n-aria-label="suggestedTypeLabel"
+            >
+              <option value="" data-i18n="suggestType">Type (optional)</option>
+              <option value="free_text" data-i18n="typeFree">Free text</option>
+              <option value="multiple_choice" data-i18n="typeMC">
+                Multiple choice
+              </option>
+              <option value="scale_1_5" data-i18n="typeScale">
+                Scale (1–5)
+              </option>
+            </select>
+
+            <label
+              class="sr-only"
+              for="suggest-options"
+              data-i18n="suggestedOptionsLabel"
+              >Suggested options</label
+            >
+            <input
+              id="suggest-options"
+              class="minimal-input"
+              data-i18n-placeholder="suggestOptions"
+              placeholder="Answer choices (optional)"
+              maxlength="800"
+              autocomplete="off"
+            />
+
+            <button id="suggest-btn" class="primary-btn" type="submit">
+              <span class="btn-text"
+                ><span data-i18n="suggestBtn">Send idea</span></span
+              >
+              <div class="btn-fill"></div>
+            </button>
+          </div>
+          <p id="suggest-status" class="status-msg"></p>
+        </form>
+      </section>
+
+      <footer class="site-footer">
+        <p data-i18n="footer1">
+          One Question per week. See you next Wednesday.
+        </p>
+        <p data-i18n="footer2">One Question. One Motto. One Earth.</p>
+      </footer>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/moment@2.30.1/min/moment.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/animejs@3.2.1/lib/anime.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js"></script>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

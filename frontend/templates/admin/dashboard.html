@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin Dashboard • One Honest Question</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <div>
+          <h1 class="title">Admin Dashboard</h1>
+          <p class="subtitle">Update the weekly question (rollover happens automatically).</p>
+        </div>
+        <form method="post" action="/admin/logout">
+          <input type="hidden" name="csrf" value="{{ csrf }}" />
+          <button class="button button--secondary" type="submit">Logout</button>
+        </form>
+      </header>
+
+      <section class="card" aria-labelledby="current-heading">
+        <h2 id="current-heading" class="card__title">Current Week</h2>
+        <p class="question">{{ current_question }}</p>
+        <p class="muted">{{ current_week_label }} • Type: {{ current_question_type }}{% if current_is_locked %} • LOCKED{% endif %}</p>
+        {% if current_expires_at %}
+          <p class="muted" style="font-size:12px">Expires at: {{ current_expires_at }}</p>
+        {% endif %}
+      </section>
+
+      <section class="card" aria-labelledby="update-heading" style="margin-top:14px">
+        <h2 id="update-heading" class="card__title">Question Management</h2>
+        <p class="trust-note">If this is a new week, the current week becomes “Last Week’s Insights”. Locked questions can’t be edited.</p>
+
+        <div style="margin:12px 0 14px">
+          <h3 class="card__subtitle" style="margin:0 0 6px">Question Ideas (Inbox)</h3>
+          <p class="trust-note" style="margin:0 0 10px">Aggregated and anonymous. Use one as a starting point.</p>
+
+          <div style="overflow:auto">
+            <table style="width:100%;border-collapse:collapse">
+              <thead>
+                <tr>
+                  <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Idea</th>
+                  <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Type</th>
+                  <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Options</th>
+                  <th style="text-align:right;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for s in suggestions %}
+                  <tr>
+                    <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:13px">
+                      <div style="display:flex;gap:8px;align-items:center">
+                        {% if s.is_used %}
+                          <span class="badge" style="font-size:10px">USED</span>
+                        {% elif s.is_reviewed %}
+                          <span class="badge" style="font-size:10px">SEEN</span>
+                        {% else %}
+                          <span class="badge" style="font-size:10px">NEW</span>
+                        {% endif %}
+                        <span>{{ s.suggestion_text }}</span>
+                      </div>
+                    </td>
+                    <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:13px">{{ s.suggested_type or '—' }}</td>
+                    <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:12px;color:var(--muted)">
+                      {% if s.suggested_options_text %}{{ s.suggested_options_text }}{% else %}—{% endif %}
+                    </td>
+                    <td style="padding:8px 6px;border-bottom:1px solid var(--border);text-align:right">
+                      <a class="button button--secondary" href="/admin/dashboard?suggest_id={{ s.id }}" style="text-decoration:none;display:inline-block;padding:8px 10px;min-width:auto">Use</a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <form class="form" method="post" action="/admin/week">
+          <input type="hidden" name="csrf" value="{{ csrf }}" />
+          <input type="hidden" name="source_suggestion_id" value="{{ selected_suggestion_id or '' }}" />
+
+          <label class="label" for="question_text">Question text</label>
+          <textarea id="question_text" name="question_text" class="textarea" rows="3" maxlength="240" required>{{ suggested_question }}</textarea>
+
+          <label class="label" for="question_type">Question type</label>
+          <select id="question_type" name="question_type" class="input">
+            <option value="free_text" {% if (suggested_question_type or current_question_type) == 'free_text' %}selected{% endif %}>Free text</option>
+            <option value="multiple_choice" {% if (suggested_question_type or current_question_type) == 'multiple_choice' %}selected{% endif %}>Multiple choice</option>
+            <option value="scale_1_5" {% if (suggested_question_type or current_question_type) == 'scale_1_5' %}selected{% endif %}>Scale (1–5)</option>
+          </select>
+
+          <label class="label" for="options">Options (one per line, for multiple choice)</label>
+          <textarea id="options" name="options" class="textarea" rows="4" maxlength="800" placeholder="Option A\nOption B\nOption C">{{ suggested_options_text or current_options_text }}</textarea>
+
+          <button class="button" type="submit">Publish</button>
+
+          {% if message %}
+            <p class="status is-ok" role="status">{{ message }}</p>
+          {% endif %}
+          {% if error %}
+            <p class="status is-error" role="status">{{ error }}</p>
+          {% endif %}
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="insights-heading" style="margin-top:14px">
+        <h2 id="insights-heading" class="card__title">Insight Editor (Top 3)</h2>
+        <p class="trust-note">These are the only insights shown to users for this week (no raw responses).</p>
+
+        <form class="form" method="post" action="/admin/insights">
+          <input type="hidden" name="csrf" value="{{ csrf }}" />
+
+          <label class="label" for="insight_1">Insight #1</label>
+          <textarea id="insight_1" name="insight_1" class="textarea" rows="2" maxlength="240" required>{{ insight_1 }}</textarea>
+
+          <label class="label" for="insight_2">Insight #2</label>
+          <textarea id="insight_2" name="insight_2" class="textarea" rows="2" maxlength="240" required>{{ insight_2 }}</textarea>
+
+          <label class="label" for="insight_3">Insight #3</label>
+          <textarea id="insight_3" name="insight_3" class="textarea" rows="2" maxlength="240" required>{{ insight_3 }}</textarea>
+
+          <button class="button" type="submit">Save Insights</button>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="archive-heading" style="margin-top:14px">
+        <h2 id="archive-heading" class="card__title">Weekly Archive</h2>
+        <p class="trust-note">Recent weeks and response counts.</p>
+
+        <div style="overflow:auto">
+          <table style="width:100%;border-collapse:collapse">
+            <thead>
+              <tr>
+                <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Week</th>
+                <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Type</th>
+                <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Status</th>
+                <th style="text-align:right;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Responses</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for w in weeks %}
+                <tr>
+                  <td style="padding:8px 6px;border-bottom:1px solid var(--border)">
+                    <div style="font-size:13px">Week of {{ w.week_start_date }}</div>
+                    <div class="muted" style="font-size:12px">{{ w.question_text }}</div>
+                  </td>
+                  <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:13px">{{ w.question_type }}</td>
+                  <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:13px">
+                    {% if w.is_current %}Current{% else %}Archived{% endif %}{% if w.is_locked %} • Locked{% endif %}
+                  </td>
+                  <td style="padding:8px 6px;border-bottom:1px solid var(--border);text-align:right;font-size:13px">{{ w.response_count }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:14px" aria-labelledby="stats-heading">
+        <h2 id="stats-heading" class="card__title">Quick Stats</h2>
+        <div class="stats">
+          <div class="stat">
+            <div class="stat__label">Responses this week</div>
+            <div class="stat__value">{{ total_responses }}</div>
+          </div>
+          <div class="stat">
+            <div class="stat__label">Email subscriptions</div>
+            <div class="stat__value">{{ total_subscriptions }}</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:14px" aria-labelledby="trend-heading">
+        <h2 id="trend-heading" class="card__title">Analytics (Trend)</h2>
+        <p class="trust-note">Responses over recent weeks.</p>
+        <div style="overflow:auto">
+          <table style="width:100%;border-collapse:collapse">
+            <thead>
+              <tr>
+                <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Week</th>
+                <th style="text-align:right;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Responses</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in trend %}
+                <tr>
+                  <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:13px">Week of {{ t.week_start_date }}</td>
+                  <td style="padding:8px 6px;border-bottom:1px solid var(--border);text-align:right;font-size:13px">{{ t.response_count }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
