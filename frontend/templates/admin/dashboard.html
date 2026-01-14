@@ -33,6 +33,66 @@
         <p class="trust-note">If this is a new week, the current week becomes “Last Week’s Insights”. Locked questions can’t be edited.</p>
 
         <div style="margin:12px 0 14px">
+          <h3 class="card__subtitle" style="margin:0 0 6px">Question Pool (Auto-Rotation Source)</h3>
+          <p class="trust-note" style="margin:0 0 10px">
+            This is the master list of future questions. When a question is selected for a week, it’s removed from the pool and recorded in “Used Questions”.
+          </p>
+
+          <form class="form" method="post" action="/admin/pool/save" style="margin:0 0 12px">
+            <input type="hidden" name="csrf" value="{{ csrf }}" />
+            <input type="hidden" name="pool_id" value="{{ selected_pool_id or '' }}" />
+
+            <label class="label" for="pool_question_text">Add / edit pool question</label>
+            <textarea id="pool_question_text" name="pool_question_text" class="textarea" rows="3" maxlength="240" placeholder="Write a future question...">{% if selected_pool_id %}{{ suggested_question }}{% endif %}</textarea>
+
+            <label class="label" for="pool_question_type">Type</label>
+            <select id="pool_question_type" name="pool_question_type" class="input">
+              <option value="free_text" {% if selected_pool_id and (suggested_question_type or 'free_text') == 'free_text' %}selected{% endif %}>Free text</option>
+              <option value="multiple_choice" {% if selected_pool_id and (suggested_question_type or '') == 'multiple_choice' %}selected{% endif %}>Multiple choice</option>
+              <option value="scale_1_5" {% if selected_pool_id and (suggested_question_type or '') == 'scale_1_5' %}selected{% endif %}>Scale (1–5)</option>
+            </select>
+
+            <label class="label" for="pool_options">Options (one per line, for multiple choice)</label>
+            <textarea id="pool_options" name="pool_options" class="textarea" rows="3" maxlength="800" placeholder="Option A\nOption B\nOption C">{% if selected_pool_id %}{{ suggested_options_text or '' }}{% endif %}</textarea>
+
+            <button class="button" type="submit">Save to Pool</button>
+          </form>
+
+          <div style="overflow:auto">
+            <table style="width:100%;border-collapse:collapse">
+              <thead>
+                <tr>
+                  <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Question</th>
+                  <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Type</th>
+                  <th style="text-align:right;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for p in pool_items %}
+                  <tr>
+                    <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:13px">
+                      <div style="font-size:13px">{{ p.question_text }}</div>
+                      {% if p.options_text %}
+                        <div class="muted" style="font-size:12px;white-space:pre-wrap">{{ p.options_text }}</div>
+                      {% endif %}
+                    </td>
+                    <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:13px">{{ p.question_type }}</td>
+                    <td style="padding:8px 6px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap">
+                      <a class="button button--secondary" href="/admin/dashboard?pool_id={{ p.id }}" style="text-decoration:none;display:inline-block;padding:8px 10px;min-width:auto">Edit/Use</a>
+                      <form method="post" action="/admin/pool/delete" style="display:inline">
+                        <input type="hidden" name="csrf" value="{{ csrf }}" />
+                        <input type="hidden" name="pool_id" value="{{ p.id }}" />
+                        <button class="button button--secondary" type="submit" style="padding:8px 10px;min-width:auto">Delete</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="margin:12px 0 14px">
           <h3 class="card__subtitle" style="margin:0 0 6px">Question Ideas (Inbox)</h3>
           <p class="trust-note" style="margin:0 0 10px">Aggregated and anonymous. Use one as a starting point.</p>
 
@@ -78,6 +138,7 @@
         <form class="form" method="post" action="/admin/week">
           <input type="hidden" name="csrf" value="{{ csrf }}" />
           <input type="hidden" name="source_suggestion_id" value="{{ selected_suggestion_id or '' }}" />
+          <input type="hidden" name="source_pool_id" value="{{ selected_pool_id or '' }}" />
 
           <label class="label" for="question_text">Question text</label>
           <textarea id="question_text" name="question_text" class="textarea" rows="3" maxlength="240" required>{{ suggested_question }}</textarea>
@@ -149,6 +210,58 @@
                     {% if w.is_current %}Current{% else %}Archived{% endif %}{% if w.is_locked %} • Locked{% endif %}
                   </td>
                   <td style="padding:8px 6px;border-bottom:1px solid var(--border);text-align:right;font-size:13px">{{ w.response_count }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="used-heading" style="margin-top:14px">
+        <h2 id="used-heading" class="card__title">Used Questions</h2>
+        <p class="trust-note">Auto-generated archive of questions that have been selected for a week.</p>
+
+        <div style="overflow:auto">
+          <table style="width:100%;border-collapse:collapse">
+            <thead>
+              <tr>
+                <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Week</th>
+                <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Question</th>
+                <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Type</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for u in used_questions %}
+                <tr>
+                  <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:13px">{{ u.used_week_start_date }}</td>
+                  <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:13px">{{ u.question_text }}</td>
+                  <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:13px">{{ u.question_type }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="ideas-heading" style="margin-top:14px">
+        <h2 id="ideas-heading" class="card__title">User Ideas (Non-Question)</h2>
+        <p class="trust-note">Submitted via the /api/user-ideas endpoint (separate from question suggestions).</p>
+
+        <div style="overflow:auto">
+          <table style="width:100%;border-collapse:collapse">
+            <thead>
+              <tr>
+                <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">When</th>
+                <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Kind</th>
+                <th style="text-align:left;color:var(--muted);font-size:12px;padding:8px 6px;border-bottom:1px solid var(--border)">Idea</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for i in user_ideas %}
+                <tr>
+                  <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:13px">{{ i.created_at }}</td>
+                  <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:13px">{{ i.kind or '—' }}</td>
+                  <td style="padding:8px 6px;border-bottom:1px solid var(--border);font-size:13px">{{ i.idea_text }}</td>
                 </tr>
               {% endfor %}
             </tbody>

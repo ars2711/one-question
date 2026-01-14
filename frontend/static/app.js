@@ -193,6 +193,14 @@ const App = {
 		).trim();
 		const bg = (style.getPropertyValue("--bg-page") || "#0f1115").trim();
 
+		// Keep browser UI theming in sync with the active theme.
+		const themeMeta = document.querySelector('meta[name="theme-color"]');
+		if (themeMeta) themeMeta.setAttribute("content", bg);
+		const msTile = document.querySelector('meta[name="msapplication-TileColor"]');
+		if (msTile) msTile.setAttribute("content", bg);
+		const maskIcon = document.querySelector('link[rel="mask-icon"]');
+		if (maskIcon && primary) maskIcon.setAttribute("color", primary);
+
 		let fontFamily = "system-ui, -apple-system, Segoe UI, Roboto, Arial";
 		if (theme === "coder") {
 			fontFamily = "Courier New, monospace";
@@ -1715,11 +1723,16 @@ const App = {
 		const style = getComputedStyle(document.body);
 		const primary =
 			style.getPropertyValue("--primary-color").trim() || "#3b82f6";
+		const accent = style.getPropertyValue("--logo-accent").trim() || "#8b5cf6";
 		const text = style.getPropertyValue("--text-primary").trim() || "#fff";
+		const textSecondary =
+			style.getPropertyValue("--text-secondary").trim() || "#94a3b8";
 		const grid =
 			document.documentElement.getAttribute("data-mode") === "light"
 				? "rgba(0,0,0,0.08)"
 				: "rgba(255,255,255,0.06)";
+		const isLight = document.documentElement.getAttribute("data-mode") === "light";
+		const tooltipBg = isLight ? "rgba(255,255,255,0.92)" : "rgba(15,17,21,0.92)";
 
 		const ctxBar = document.getElementById("bar-chart");
 		const ctxPie = document.getElementById("pie-chart");
@@ -1728,6 +1741,16 @@ const App = {
 		if (window.pieChart) window.pieChart.destroy();
 
 		if (ctxBar) {
+			const ctx = ctxBar.getContext("2d");
+			const makeBarFill = () => {
+				const g = ctx.createLinearGradient(0, 0, 0, ctxBar.height || 260);
+				g.addColorStop(0, primary);
+				g.addColorStop(1, accent);
+				return g;
+			};
+			const activeFill = makeBarFill();
+			const mutedFill = isLight ? "rgba(100,116,139,0.35)" : "rgba(148,163,184,0.40)";
+
 			window.barChart = new Chart(ctxBar, {
 				type: "bar",
 				data: {
@@ -1736,23 +1759,41 @@ const App = {
 						{
 							label: "Votes",
 							data: data,
-							backgroundColor: primary,
-							borderRadius: 4,
+							backgroundColor: activeFill,
+							borderRadius: 10,
+							borderSkipped: false,
+							barPercentage: 0.78,
+							categoryPercentage: 0.74,
 						},
 					],
 				},
 				options: {
 					responsive: true,
+					maintainAspectRatio: false,
 					animation: { duration: 800, easing: "easeOutQuart" },
-					plugins: { legend: { display: false } },
+					plugins: {
+						legend: { display: false },
+						tooltip: {
+							enabled: true,
+							backgroundColor: tooltipBg,
+							borderColor: grid,
+							borderWidth: 1,
+							titleColor: text,
+							bodyColor: text,
+							displayColors: false,
+							padding: 10,
+							cornerRadius: 10,
+						},
+					},
+					layout: { padding: { top: 8, right: 10, bottom: 0, left: 6 } },
 					scales: {
 						y: {
 							beginAtZero: true,
-							ticks: { color: text },
+							ticks: { color: textSecondary, precision: 0 },
 							grid: { color: grid },
 						},
 						x: {
-							ticks: { color: text },
+							ticks: { color: textSecondary },
 							grid: { display: false },
 						},
 					},
@@ -1761,7 +1802,7 @@ const App = {
 						const idx = elems[0].index;
 						const ds = window.barChart.data.datasets[0];
 						ds.backgroundColor = data.map((_, i) =>
-							i === idx ? primary : "rgba(148,163,184,0.55)"
+							i === idx ? makeBarFill() : mutedFill
 						);
 						window.barChart.update();
 					},
@@ -1770,6 +1811,14 @@ const App = {
 		}
 
 		if (ctxPie) {
+			const palette = [
+				primary,
+				accent,
+				isLight ? "rgba(15,23,42,0.35)" : "rgba(148,163,184,0.65)",
+				isLight ? "rgba(15,23,42,0.22)" : "rgba(148,163,184,0.42)",
+				isLight ? "rgba(15,23,42,0.16)" : "rgba(148,163,184,0.30)",
+			];
+
 			window.pieChart = new Chart(ctxPie, {
 				type: "doughnut",
 				data: {
@@ -1777,18 +1826,42 @@ const App = {
 					datasets: [
 						{
 							data: data,
-							backgroundColor: data.map((_, i) => {
-								return i === 0 ? primary : "#94a3b8";
-							}),
+							backgroundColor: data.map((_, i) => palette[i % palette.length]),
 							borderWidth: 0,
+							borderRadius: 10,
+							spacing: 2,
+							hoverOffset: 8,
 						},
 					],
 				},
 				options: {
 					responsive: true,
+					maintainAspectRatio: true,
+					aspectRatio: 1,
 					animation: { duration: 900, easing: "easeOutQuart" },
+					cutout: "68%",
 					plugins: {
-						legend: { position: "bottom", labels: { color: text } },
+						legend: {
+							position: "bottom",
+							labels: {
+								color: text,
+								usePointStyle: true,
+								pointStyle: "circle",
+								boxWidth: 8,
+								padding: 12,
+							},
+						},
+						tooltip: {
+							enabled: true,
+							backgroundColor: tooltipBg,
+							borderColor: grid,
+							borderWidth: 1,
+							titleColor: text,
+							bodyColor: text,
+							displayColors: true,
+							padding: 10,
+							cornerRadius: 10,
+						},
 					},
 				},
 			});

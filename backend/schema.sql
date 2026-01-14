@@ -81,3 +81,47 @@ CREATE TABLE IF NOT EXISTS question_suggestions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_question_suggestions_created_at ON question_suggestions(created_at);
+
+-- Question pool (admin-managed), and an archive of used questions.
+-- Policy: When a question is selected for a week, it is removed from the pool and recorded in used_questions.
+CREATE TABLE IF NOT EXISTS question_pool (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  question_text TEXT NOT NULL,
+  question_type TEXT NOT NULL DEFAULT 'free_text',
+  options_text TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_question_pool_active_created ON question_pool(is_active, created_at);
+
+CREATE TABLE IF NOT EXISTS used_questions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  question_text TEXT NOT NULL,
+  question_type TEXT NOT NULL,
+  options_text TEXT,
+  used_week_start_date TEXT NOT NULL,
+  week_id INTEGER,
+  source_pool_id INTEGER,
+  source_suggestion_id INTEGER,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(week_id) REFERENCES weeks(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_used_questions_used_week_start ON used_questions(used_week_start_date);
+CREATE INDEX IF NOT EXISTS idx_used_questions_week_id ON used_questions(week_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_used_questions_week_id_unique ON used_questions(week_id) WHERE week_id IS NOT NULL;
+
+-- User ideas (not necessarily question suggestions)
+CREATE TABLE IF NOT EXISTS user_ideas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  idea_text TEXT NOT NULL,
+  kind TEXT,
+  sid TEXT NOT NULL,
+  ip_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  is_reviewed INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_ideas_created_at ON user_ideas(created_at);

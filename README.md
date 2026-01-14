@@ -58,6 +58,18 @@ python backend\app.py
 - Admin panel: <http://127.0.0.1:5000/admin>
 - Set `ADMIN_PASSWORD` before starting the server.
 
+### Question Pool + Used Questions
+
+The app now keeps a persistent **Question Pool** (future questions) and a **Used Questions** archive in SQLite.
+
+- The pool is editable from the admin dashboard.
+- When a question is selected for a week (automatic rollover or admin publish), it is removed from the pool and recorded in the used archive.
+
+### User Ideas
+
+- Question ideas submitted from the homepage are stored in `question_suggestions` and also mirrored into `user_ideas` with `kind='question'`.
+- Non-question ideas can be submitted via `POST /api/user-ideas` with JSON like `{ "idea_text": "...", "kind": "feature" }`.
+
 ## Privacy / anonymity notes
 
 - Responses are stored without user identity.

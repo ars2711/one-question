@@ -535,19 +535,90 @@ body::before {
 .lock-icon i { font-size: 32px; }
 
 .charts-container {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 24px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-top: 18px;
 }
 .chart-wrapper {
-    flex: 1 1 100%;
-    background: var(--bg-card);
-    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(1200px 600px at 15% 10%, var(--primary-glow), transparent 40%),
+        linear-gradient(135deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+    padding: 16px;
     border-radius: var(--radius-md);
     border: 1px solid var(--border-color);
+    box-shadow:
+        0 10px 28px rgba(0,0,0,0.25),
+        inset 0 1px 0 rgba(255,255,255,0.06);
+    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    height: 260px;
 }
+.chart-wrapper::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    background:
+        linear-gradient(120deg, transparent 0%, rgba(255,255,255,0.10) 12%, transparent 24%);
+    transform: translateX(-55%);
+    opacity: 0.35;
+    pointer-events: none;
+}
+.chart-wrapper:hover {
+    border-color: var(--border-hover);
+    transform: translateY(-1px);
+    box-shadow:
+        0 14px 36px rgba(0,0,0,0.32),
+        0 0 0 1px rgba(255,255,255,0.02) inset,
+        0 0 28px var(--primary-glow);
+}
+
+.chart-wrapper canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+}
+
 .chart-wrapper.half {
-    flex: 1 1 300px;
+    height: auto;
+}
+
+/* Doughnut/pie charts should remain perfectly circular (1:1).
+   Let Chart.js control canvas height via aspect ratio instead of stretching it. */
+.chart-wrapper.half canvas {
+    height: auto !important;
+    max-height: 280px;
+}
+
+@media(min-width: 720px) {
+    .charts-container {
+        grid-template-columns: 2fr 1fr;
+        gap: 18px;
+        align-items: stretch;
+    }
+    .chart-wrapper { height: 270px; }
+    .chart-wrapper.half { height: auto; }
+    .chart-wrapper.half canvas { max-height: 270px; }
+}
+
+[data-mode="light"] .chart-wrapper {
+    background:
+        radial-gradient(1200px 600px at 15% 10%, rgba(59,130,246,0.12), transparent 40%),
+        linear-gradient(135deg, rgba(255,255,255,0.92), rgba(255,255,255,0.65));
+    box-shadow:
+        0 10px 24px rgba(2,6,23,0.12),
+        inset 0 1px 0 rgba(255,255,255,0.9);
+}
+
+[data-theme="coder"] .chart-wrapper {
+    background:
+        repeating-linear-gradient(0deg, rgba(0,255,157,0.06), rgba(0,255,157,0.06) 2px, transparent 2px, transparent 6px),
+        radial-gradient(900px 420px at 15% 10%, rgba(0,255,157,0.15), transparent 45%),
+        linear-gradient(135deg, rgba(0,0,0,0.35), rgba(0,0,0,0.15));
+    box-shadow:
+        0 16px 36px rgba(0,0,0,0.5),
+        0 0 24px rgba(0,255,157,0.18);
 }
 
 .user-comparison {

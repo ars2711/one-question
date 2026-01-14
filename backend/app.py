@@ -51,6 +51,9 @@ def create_app() -> Flask:
 
     COOKIE_SID = "oq_sid"
 
+    # Keep rollover checks cheap: at most once per local calendar day.
+    _rollover_check_state: dict[str, str | None] = {"date": None}
+
     def _get_or_create_sid() -> tuple[str, bool]:
         existing = request.cookies.get(COOKIE_SID)
         if existing and len(existing) >= 16:
@@ -71,6 +74,159 @@ def create_app() -> Flask:
         g.oq_sid = sid
         g._set_sid_cookie = created
         g.ip_hash = _ip_hash()
+
+    def _split_options_text(options_text: str | None) -> list[str]:
+        if not options_text:
+            return []
+        return [ln.strip() for ln in str(options_text).splitlines() if ln.strip()]
+
+    def _pick_next_week_question(conn) -> dict[str, Any]:
+        """Pick the next weekly question.
+
+        Priority:
+        1) Oldest active item in question_pool
+        2) Oldest unused question_suggestion
+        3) Fallback placeholder (admin should add to pool)
+
+        Returns a dict with: question_text, question_type, options(list), options_text,
+        source_pool_id, source_suggestion_id.
+        """
+        pool = conn.execute(
+            """
+            SELECT id, question_text, question_type, options_text
+            FROM question_pool
+            WHERE is_active = 1
+            ORDER BY created_at ASC, id ASC
+            LIMIT 1
+            """
+        ).fetchone()
+        if pool:
+            return {
+                "question_text": pool["question_text"],
+                "question_type": (pool["question_type"] or "free_text").strip() or "free_text",
+                "options_text": pool["options_text"],
+                "options": _split_options_text(pool["options_text"]),
+                "source_pool_id": int(pool["id"]),
+                "source_suggestion_id": None,
+            }
+
+        sug = conn.execute(
+            """
+            SELECT id, suggestion_text, suggested_type, suggested_options_text
+            FROM question_suggestions
+            WHERE is_used = 0
+            ORDER BY created_at ASC, id ASC
+            LIMIT 1
+            """
+        ).fetchone()
+        if sug:
+            return {
+                "question_text": sug["suggestion_text"],
+                "question_type": (sug["suggested_type"] or "free_text").strip() or "free_text",
+                "options_text": sug["suggested_options_text"],
+                "options": _split_options_text(sug["suggested_options_text"]),
+                "source_pool_id": None,
+                "source_suggestion_id": int(sug["id"]),
+            }
+
+        return {
+            "question_text": "No questions left in the pool yet. Add one in Admin → Question Pool.",
+            "question_type": "free_text",
+            "options_text": None,
+            "options": [],
+            "source_pool_id": None,
+            "source_suggestion_id": None,
+        }
+
+    def _record_used_question(
+        conn,
+        *,
+        week_id: int,
+        week_start_date: str,
+        question_text: str,
+        question_type: str,
+        options_text: str | None,
+        source_pool_id: int | None,
+        source_suggestion_id: int | None,
+    ) -> None:
+                conn.execute(
+                        """
+                        INSERT INTO used_questions (
+                            question_text, question_type, options_text,
+                            used_week_start_date, week_id, source_pool_id, source_suggestion_id, created_at
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(week_id) DO UPDATE SET
+                            question_text = excluded.question_text,
+                            question_type = excluded.question_type,
+                            options_text = excluded.options_text,
+                            used_week_start_date = excluded.used_week_start_date,
+                            source_pool_id = COALESCE(excluded.source_pool_id, used_questions.source_pool_id),
+                            source_suggestion_id = COALESCE(excluded.source_suggestion_id, used_questions.source_suggestion_id)
+                        """,
+                        (
+                                question_text,
+                                question_type,
+                                options_text,
+                                week_start_date,
+                                week_id,
+                                source_pool_id,
+                                source_suggestion_id,
+                                db.utc_now_iso(),
+                        ),
+                )
+
+    @app.before_request
+    def _auto_rollover_week_if_needed():
+        # Avoid doing any DB work for static assets.
+        if request.path.startswith("/static/"):
+            return None
+
+        today_iso = date.today().isoformat()
+        if _rollover_check_state.get("date") == today_iso:
+            return None
+        _rollover_check_state["date"] = today_iso
+
+        new_week_start = current_week_start_date(date.today())
+        with db.connect() as conn:
+            current = _get_current_week_row(conn)
+            if not current:
+                db.ensure_seed_week()
+                current = _get_current_week_row(conn)
+            if not current:
+                return None
+
+            if current["week_start_date"] == new_week_start:
+                return None
+
+            # Roll to the new week using pool/suggestions.
+            picked = _pick_next_week_question(conn)
+            rolled, new_week_id = _roll_or_update_week(
+                picked["question_text"],
+                picked["question_type"],
+                picked["options"],
+            )
+            if rolled:
+                _record_used_question(
+                    conn,
+                    week_id=int(new_week_id),
+                    week_start_date=new_week_start,
+                    question_text=picked["question_text"],
+                    question_type=picked["question_type"],
+                    options_text=picked["options_text"],
+                    source_pool_id=picked["source_pool_id"],
+                    source_suggestion_id=picked["source_suggestion_id"],
+                )
+                if picked["source_pool_id"] is not None:
+                    conn.execute("DELETE FROM question_pool WHERE id = ?", (picked["source_pool_id"],))
+                if picked["source_suggestion_id"] is not None:
+                    conn.execute(
+                        "UPDATE question_suggestions SET is_used = 1, is_reviewed = 1 WHERE id = ?",
+                        (picked["source_suggestion_id"],),
+                    )
+                conn.commit()
+
+        return None
 
     def _maybe_set_sid_cookie(resp):
         if getattr(g, "_set_sid_cookie", False):
@@ -97,7 +253,30 @@ def create_app() -> Flask:
 
     @app.get("/")
     def home_page():
-        return render_template("index.html")
+        public_base_url = (os.environ.get("PUBLIC_BASE_URL") or request.url_root or "").rstrip("/")
+        canonical_url = os.environ.get("CANONICAL_URL") or (public_base_url + "/" if public_base_url else "/")
+
+        meta_title = os.environ.get("META_TITLE", "One Question")
+        meta_description = os.environ.get(
+            "META_DESCRIPTION",
+            "One weekly question. Anonymous answers. Aggregated insights.",
+        )
+        meta_image_url = os.environ.get("META_IMAGE_URL")
+        if not meta_image_url and public_base_url:
+            # Social platforms prefer absolute URLs.
+            meta_image_url = f"{public_base_url}/static/icon.svg"
+
+        meta_robots = os.environ.get("META_ROBOTS", "index,follow")
+
+        return render_template(
+            "index.html",
+            meta_title=meta_title,
+            meta_description=meta_description,
+            meta_image_url=meta_image_url,
+            canonical_url=canonical_url,
+            public_base_url=public_base_url,
+            meta_robots=meta_robots,
+        )
 
     def _ensure_csrf() -> str:
         token = session.get("csrf")
@@ -624,6 +803,40 @@ def create_app() -> Flask:
                 """,
                 (suggestion_text, suggested_type, suggested_options_text, g.oq_sid, g.ip_hash, db.utc_now_iso()),
             )
+            # Also store in user_ideas as kind='question' so there's a unified ideas table.
+            conn.execute(
+                """
+                INSERT INTO user_ideas (idea_text, kind, sid, ip_hash, created_at, is_reviewed)
+                VALUES (?, 'question', ?, ?, ?, 0)
+                """,
+                (suggestion_text, g.oq_sid, g.ip_hash, db.utc_now_iso()),
+            )
+            conn.commit()
+
+        resp = make_response(jsonify({"ok": True}))
+        return _maybe_set_sid_cookie(resp)
+
+    @app.post("/api/user-ideas")
+    def api_user_ideas():
+        data = request.get_json(force=True, silent=True) or {}
+        idea_text = (data.get("idea_text") or "").strip()
+        kind = (data.get("kind") or "").strip() or None
+
+        if not idea_text or len(idea_text) < 8:
+            return jsonify({"error": "Please write a slightly longer idea."}), 400
+        if len(idea_text) > 600:
+            return jsonify({"error": "Idea is too long."}), 400
+        if kind and len(kind) > 40:
+            return jsonify({"error": "Invalid kind."}), 400
+
+        with db.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO user_ideas (idea_text, kind, sid, ip_hash, created_at, is_reviewed)
+                VALUES (?, ?, ?, ?, ?, 0)
+                """,
+                (idea_text, kind, g.oq_sid, g.ip_hash, db.utc_now_iso()),
+            )
             conn.commit()
 
         resp = make_response(jsonify({"ok": True}))
@@ -699,6 +912,7 @@ def create_app() -> Flask:
         suggested_question_type: str | None,
         suggested_options_text: str | None,
         selected_suggestion_id: int | None,
+        selected_pool_id: int | None,
     ):
         csrf = _ensure_csrf()
 
@@ -753,6 +967,35 @@ def create_app() -> Flask:
                 """
             ).fetchall()
 
+            pool_items = conn.execute(
+                """
+                SELECT id, question_text, question_type, options_text, created_at
+                FROM question_pool
+                WHERE is_active = 1
+                ORDER BY created_at ASC, id ASC
+                LIMIT 80
+                """
+            ).fetchall()
+
+            used_questions = conn.execute(
+                """
+                SELECT id, used_week_start_date, question_text, question_type
+                FROM used_questions
+                ORDER BY used_week_start_date DESC, id DESC
+                LIMIT 40
+                """
+            ).fetchall()
+
+            user_ideas = conn.execute(
+                """
+                SELECT id, kind, idea_text, created_at, is_reviewed
+                FROM user_ideas
+                WHERE COALESCE(kind, '') <> 'question'
+                ORDER BY created_at DESC, id DESC
+                LIMIT 40
+                """
+            ).fetchall()
+
         return render_template(
             "admin/dashboard.html",
             csrf=csrf,
@@ -766,6 +1009,7 @@ def create_app() -> Flask:
             suggested_question_type=suggested_question_type,
             suggested_options_text=suggested_options_text,
             selected_suggestion_id=selected_suggestion_id,
+            selected_pool_id=selected_pool_id,
             total_responses=current_agg["total_responses"],
             total_subscriptions=total_subs,
             message=message,
@@ -776,6 +1020,9 @@ def create_app() -> Flask:
             weeks=weeks,
             trend=trend,
             suggestions=suggestions,
+            pool_items=pool_items,
+            used_questions=used_questions,
+            user_ideas=user_ideas,
         )
 
     @app.post("/admin/insights")
@@ -801,6 +1048,7 @@ def create_app() -> Flask:
                     suggested_question_type=None,
                     suggested_options_text=None,
                     selected_suggestion_id=None,
+                    selected_pool_id=None,
                 ), 400
 
             now = db.utc_now_iso()
@@ -842,6 +1090,13 @@ def create_app() -> Flask:
         suggested_question = None
         suggested_question_type = None
         suggested_options_text = None
+        pool_id_raw = request.args.get("pool_id")
+        pool_id: int | None = None
+        if pool_id_raw:
+            try:
+                pool_id = int(pool_id_raw)
+            except Exception:
+                pool_id = None
 
         if suggest_id:
             with db.connect() as conn:
@@ -859,6 +1114,17 @@ def create_app() -> Flask:
                     )
                     conn.commit()
 
+        if pool_id:
+            with db.connect() as conn:
+                row = conn.execute(
+                    "SELECT question_text, question_type, options_text FROM question_pool WHERE id = ? LIMIT 1",
+                    (pool_id,),
+                ).fetchone()
+                if row:
+                    suggested_question = row["question_text"]
+                    suggested_question_type = row["question_type"]
+                    suggested_options_text = row["options_text"]
+
         return _render_admin_dashboard(
             message=message,
             error=None,
@@ -866,6 +1132,7 @@ def create_app() -> Flask:
             suggested_question_type=suggested_question_type,
             suggested_options_text=suggested_options_text,
             selected_suggestion_id=suggest_id,
+            selected_pool_id=pool_id,
         )
 
     @app.post("/admin/week")
@@ -879,7 +1146,11 @@ def create_app() -> Flask:
         question_type = (request.form.get("question_type") or "free_text").strip()
         options_raw = (request.form.get("options") or "").strip()
         source_suggestion_id_raw = (request.form.get("source_suggestion_id") or "").strip()
+        source_pool_id_raw = (request.form.get("source_pool_id") or "").strip()
         options = [line.strip() for line in options_raw.splitlines() if line.strip()]
+
+        if question_type not in {"free_text", "multiple_choice", "scale_1_5"}:
+            question_type = "free_text"
         if len(question_text) < 5:
             return _render_admin_dashboard(
                 message=None,
@@ -888,6 +1159,7 @@ def create_app() -> Flask:
                 suggested_question_type=question_type,
                 suggested_options_text=options_raw,
                 selected_suggestion_id=None,
+                selected_pool_id=None,
             ), 400
         if len(question_text) > 240:
             return _render_admin_dashboard(
@@ -897,10 +1169,11 @@ def create_app() -> Flask:
                 suggested_question_type=question_type,
                 suggested_options_text=options_raw,
                 selected_suggestion_id=None,
+                selected_pool_id=None,
             ), 400
 
         try:
-            rolled = _roll_or_update_week(question_text, question_type, options)
+            rolled, week_id = _roll_or_update_week(question_text, question_type, options)
         except ValueError as e:
             return _render_admin_dashboard(
                 message=None,
@@ -909,7 +1182,22 @@ def create_app() -> Flask:
                 suggested_question_type=question_type,
                 suggested_options_text=options_raw,
                 selected_suggestion_id=None,
+                selected_pool_id=None,
             ), 400
+
+        # Always track the week’s published question in used_questions.
+        with db.connect() as conn:
+            _record_used_question(
+                conn,
+                week_id=int(week_id),
+                week_start_date=current_week_start_date(date.today()),
+                question_text=question_text,
+                question_type=question_type,
+                options_text=(options_raw or None) if question_type == "multiple_choice" else None,
+                source_pool_id=None,
+                source_suggestion_id=None,
+            )
+            conn.commit()
 
         if source_suggestion_id_raw:
             try:
@@ -922,7 +1210,47 @@ def create_app() -> Flask:
                         "UPDATE question_suggestions SET is_used = 1, is_reviewed = 1 WHERE id = ?",
                         (sid_int,),
                     )
+                    _record_used_question(
+                        conn,
+                        week_id=int(week_id),
+                        week_start_date=current_week_start_date(date.today()),
+                        question_text=question_text,
+                        question_type=question_type,
+                        options_text=(options_raw or None) if question_type == "multiple_choice" else None,
+                        source_pool_id=None,
+                        source_suggestion_id=int(sid_int),
+                    )
                     conn.commit()
+
+        # If published from the pool, remove it from the pool and archive in used_questions.
+        pool_id_int: int | None = None
+        if source_pool_id_raw:
+            try:
+                pool_id_int = int(source_pool_id_raw)
+            except Exception:
+                pool_id_int = None
+        if pool_id_int:
+            with db.connect() as conn:
+                # Capture source row (for options_text) before deleting.
+                prow = conn.execute(
+                    "SELECT options_text FROM question_pool WHERE id = ? LIMIT 1",
+                    (pool_id_int,),
+                ).fetchone()
+                _record_used_question(
+                    conn,
+                    week_id=int(week_id),
+                    week_start_date=current_week_start_date(date.today()),
+                    question_text=question_text,
+                    question_type=question_type,
+                    options_text=(
+                        (prow["options_text"] if prow else (options_raw or None))
+                        if question_type == "multiple_choice" else None
+                    ),
+                    source_pool_id=pool_id_int,
+                    source_suggestion_id=None,
+                )
+                conn.execute("DELETE FROM question_pool WHERE id = ?", (pool_id_int,))
+                conn.commit()
 
         return redirect(url_for("admin_dashboard", ok="1", rolled=("1" if rolled else "0")))
 
@@ -935,8 +1263,12 @@ def create_app() -> Flask:
                 (week_id, opt, idx, now),
             )
 
-    def _roll_or_update_week(question_text: str, question_type: str, options: list[str]) -> bool:
-        """Return True if we rolled to a new week, False if we just updated."""
+    def _roll_or_update_week(question_text: str, question_type: str, options: list[str]) -> tuple[bool, int]:
+        """Return (rolled, week_id).
+
+        rolled=True means we created a new week record (new week start).
+        rolled=False means we updated the existing current week.
+        """
         new_week_start = current_week_start_date(date.today())
         question_type = (question_type or "free_text").strip()
         if question_type not in {"free_text", "multiple_choice", "scale_1_5"}:
@@ -967,7 +1299,7 @@ def create_app() -> Flask:
                     conn.execute("DELETE FROM question_options WHERE week_id = ?", (current["id"],))
 
                 conn.commit()
-                return False
+                return False, int(current["id"])
 
             # Rollover: lock previous and create a new current week
             conn.execute(
@@ -988,7 +1320,7 @@ def create_app() -> Flask:
                 _set_options(conn, int(new_id), options)
 
             conn.commit()
-            return True
+            return True, int(new_id)
 
     # -----------------
     # Admin API (session)
@@ -1015,10 +1347,94 @@ def create_app() -> Flask:
             return jsonify({"error": "Question is too long."}), 400
 
         try:
-            rolled = _roll_or_update_week(question_text, question_type, [str(o) for o in options])
+            rolled, _week_id = _roll_or_update_week(question_text, question_type, [str(o) for o in options])
         except ValueError as e:
             return jsonify({"error": str(e)}), 400
+        # Track via used_questions as well (one row per week).
+        with db.connect() as conn:
+            _record_used_question(
+                conn,
+                week_id=int(_week_id),
+                week_start_date=current_week_start_date(date.today()),
+                question_text=question_text,
+                question_type=question_type,
+                options_text=("\n".join([str(o) for o in options]) or None) if question_type == "multiple_choice" else None,
+                source_pool_id=None,
+                source_suggestion_id=None,
+            )
+            conn.commit()
         return jsonify({"ok": True, "rolled": rolled})
+
+    @app.post("/admin/pool/save")
+    def admin_pool_save():
+        if not _require_admin():
+            return redirect(url_for("admin_login_page"))
+        if not _check_csrf(request.form.get("csrf")):
+            return redirect(url_for("admin_login_page"))
+
+        pool_id_raw = (request.form.get("pool_id") or "").strip()
+        question_text = (request.form.get("pool_question_text") or "").strip()
+        question_type = (request.form.get("pool_question_type") or "free_text").strip()
+        options_text = (request.form.get("pool_options") or "").strip() or None
+
+        if len(question_text) < 5:
+            return redirect(url_for("admin_dashboard", ok="0"))
+        if len(question_text) > 240:
+            return redirect(url_for("admin_dashboard", ok="0"))
+        if question_type not in {"free_text", "multiple_choice", "scale_1_5"}:
+            question_type = "free_text"
+        if options_text and len(options_text) > 800:
+            return redirect(url_for("admin_dashboard", ok="0"))
+
+        now = db.utc_now_iso()
+        with db.connect() as conn:
+            if pool_id_raw:
+                try:
+                    pool_id = int(pool_id_raw)
+                except Exception:
+                    pool_id = None
+                if pool_id:
+                    conn.execute(
+                        """
+                        UPDATE question_pool
+                        SET question_text = ?, question_type = ?, options_text = ?, updated_at = ?
+                        WHERE id = ?
+                        """,
+                        (question_text, question_type, options_text, now, pool_id),
+                    )
+                    conn.commit()
+                    return redirect(url_for("admin_dashboard"))
+
+            conn.execute(
+                """
+                INSERT INTO question_pool (question_text, question_type, options_text, is_active, created_at, updated_at)
+                VALUES (?, ?, ?, 1, ?, ?)
+                """,
+                (question_text, question_type, options_text, now, now),
+            )
+            conn.commit()
+
+        return redirect(url_for("admin_dashboard"))
+
+    @app.post("/admin/pool/delete")
+    def admin_pool_delete():
+        if not _require_admin():
+            return redirect(url_for("admin_login_page"))
+        if not _check_csrf(request.form.get("csrf")):
+            return redirect(url_for("admin_login_page"))
+
+        pool_id_raw = (request.form.get("pool_id") or "").strip()
+        try:
+            pool_id = int(pool_id_raw)
+        except Exception:
+            pool_id = None
+        if not pool_id:
+            return redirect(url_for("admin_dashboard"))
+
+        with db.connect() as conn:
+            conn.execute("DELETE FROM question_pool WHERE id = ?", (pool_id,))
+            conn.commit()
+        return redirect(url_for("admin_dashboard"))
 
     return app
 
