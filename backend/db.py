@@ -240,7 +240,7 @@ def migrate_db(conn: DBAdapter) -> None:
             conn.execute("ALTER TABLE weeks ADD COLUMN locked_at TEXT")
 
     # responses: structured fields + anonymous safety fields
-    if "responses" in {r["name"] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}:
+    if "responses" in existing_tables:
         cols = _table_columns(conn, "responses")
         if "choice_option_id" not in cols:
             conn.execute("ALTER TABLE responses ADD COLUMN choice_option_id INTEGER")
@@ -396,8 +396,8 @@ def migrate_db(conn: DBAdapter) -> None:
     if not _index_exists(conn, "idx_responses_week_sid_unique"):
         try:
             conn.execute("CREATE UNIQUE INDEX idx_responses_week_sid_unique ON responses(week_id, sid)")
-        except sqlite3.IntegrityError:
-            # Fall back to non-unique index if existing data violates uniqueness.
+        except Exception:
+            # Fall back to non-unique index if existing data violates uniqueness (e.g. Postgres UniqueViolation or SQLite IntegrityError)
             conn.execute("CREATE INDEX IF NOT EXISTS idx_responses_week_sid ON responses(week_id, sid)")
 
     conn.commit()
