@@ -1,12 +1,3 @@
-"""One Honest Question (MVP)
-
-Single-page app served by Flask + SQLite.
-
-Key product constraints:
-- No login, no identity, no raw response display.
-- API only returns aggregated statistics.
-"""
-
 from __future__ import annotations
 
 import os
@@ -1481,9 +1472,10 @@ def create_app() -> Flask:
             conn.execute("DELETE FROM question_pool WHERE id = ?", (pool_id,))
             conn.commit()
         return redirect(url_for("admin_dashboard"))
-
+    
     return app
 
+app = create_app()
 
 if __name__ == "__main__":
     # Allow running via `python backend/app.py`

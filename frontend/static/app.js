@@ -2,8 +2,10 @@ const Prefs = {
 	getCookie(name) {
 		const match = document.cookie.match(
 			new RegExp(
-				"(?:^|; )" + name.replace(/[-.$?*|{}()\[\]\\/+^]/g, "\\$&") + "=([^;]*)"
-			)
+				"(?:^|; )" +
+					name.replace(/[-.$?*|{}()\[\]\\/+^]/g, "\\$&") +
+					"=([^;]*)",
+			),
 		);
 		return match ? decodeURIComponent(match[1]) : "";
 	},
@@ -11,7 +13,7 @@ const Prefs = {
 		const d = new Date();
 		d.setTime(d.getTime() + days * 24 * 60 * 60 * 1000);
 		document.cookie = `${name}=${encodeURIComponent(
-			value
+			value,
 		)}; expires=${d.toUTCString()}; path=/; SameSite=Lax`;
 	},
 	get(key, fallback) {
@@ -196,7 +198,9 @@ const App = {
 		// Keep browser UI theming in sync with the active theme.
 		const themeMeta = document.querySelector('meta[name="theme-color"]');
 		if (themeMeta) themeMeta.setAttribute("content", bg);
-		const msTile = document.querySelector('meta[name="msapplication-TileColor"]');
+		const msTile = document.querySelector(
+			'meta[name="msapplication-TileColor"]',
+		);
 		if (msTile) msTile.setAttribute("content", bg);
 		const maskIcon = document.querySelector('link[rel="mask-icon"]');
 		if (maskIcon && primary) maskIcon.setAttribute("color", primary);
@@ -1093,11 +1097,11 @@ const App = {
 			() => [...this.geo.countries, "Other"],
 			(val) => {
 				this.updateCityList(val);
-			}
+			},
 		);
 
 		this.setupCombobox("city-input", "city-listbox", () =>
-			this.getCityOptions()
+			this.getCityOptions(),
 		);
 
 		this.setupCombobox("gender-input", "gender-listbox", () => [
@@ -1216,7 +1220,7 @@ const App = {
 	syncComboActive(combo) {
 		const items = combo.list.querySelectorAll(".combo-item");
 		items.forEach((it, idx) =>
-			it.classList.toggle("active", idx === combo.activeIndex)
+			it.classList.toggle("active", idx === combo.activeIndex),
 		);
 		const active = items[combo.activeIndex];
 		if (active) active.scrollIntoView({ block: "nearest" });
@@ -1238,9 +1242,9 @@ const App = {
 			empty.className = "combo-item";
 			const t = this._t || ((k) => k);
 			empty.innerHTML = `<span>${escapeHtml(
-				t("noMatches")
+				t("noMatches"),
 			)}</span><span class="combo-muted">${escapeHtml(
-				t("keepTypingHint")
+				t("keepTypingHint"),
 			)}</span>`;
 			empty.addEventListener("mousedown", (e) => e.preventDefault());
 			combo.list.appendChild(empty);
@@ -1261,8 +1265,8 @@ const App = {
 						combo.name === "country"
 							? "enterCountry"
 							: combo.name === "city"
-							? "enterCity"
-							: "enterCity";
+								? "enterCity"
+								: "enterCity";
 					const msg = this._t ? this._t(msgKey) : msgKey;
 					const entered = (window.prompt(msg) || "").trim();
 					if (!entered) return;
@@ -1320,7 +1324,7 @@ const App = {
 
 		this.animateQuestion(
 			document.getElementById("question-text"),
-			data.question_text
+			data.question_text,
 		);
 
 		this.state.qType = data.question_type;
@@ -1597,9 +1601,8 @@ const App = {
 			data.total_responses;
 
 		if (data.top_insights && data.top_insights.length > 0) {
-			document.getElementById(
-				"top-insight"
-			).textContent = `"${data.top_insights[0]}"`;
+			document.getElementById("top-insight").textContent =
+				`"${data.top_insights[0]}"`;
 		}
 
 		this.renderCharts(data.theme_rows);
@@ -1653,7 +1656,7 @@ const App = {
 				const pill = document.createElement("span");
 				pill.className = "pill";
 				pill.innerHTML = `${r.label} <strong>${Math.round(
-					r.percent
+					r.percent,
 				)}%</strong>`;
 				el.appendChild(pill);
 			});
@@ -1731,8 +1734,11 @@ const App = {
 			document.documentElement.getAttribute("data-mode") === "light"
 				? "rgba(0,0,0,0.08)"
 				: "rgba(255,255,255,0.06)";
-		const isLight = document.documentElement.getAttribute("data-mode") === "light";
-		const tooltipBg = isLight ? "rgba(255,255,255,0.92)" : "rgba(15,17,21,0.92)";
+		const isLight =
+			document.documentElement.getAttribute("data-mode") === "light";
+		const tooltipBg = isLight
+			? "rgba(255,255,255,0.92)"
+			: "rgba(15,17,21,0.92)";
 
 		const ctxBar = document.getElementById("bar-chart");
 		const ctxPie = document.getElementById("pie-chart");
@@ -1749,7 +1755,9 @@ const App = {
 				return g;
 			};
 			const activeFill = makeBarFill();
-			const mutedFill = isLight ? "rgba(100,116,139,0.35)" : "rgba(148,163,184,0.40)";
+			const mutedFill = isLight
+				? "rgba(100,116,139,0.35)"
+				: "rgba(148,163,184,0.40)";
 
 			window.barChart = new Chart(ctxBar, {
 				type: "bar",
@@ -1802,7 +1810,7 @@ const App = {
 						const idx = elems[0].index;
 						const ds = window.barChart.data.datasets[0];
 						ds.backgroundColor = data.map((_, i) =>
-							i === idx ? makeBarFill() : mutedFill
+							i === idx ? makeBarFill() : mutedFill,
 						);
 						window.barChart.update();
 					},
