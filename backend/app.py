@@ -26,7 +26,40 @@ if __name__ == "__main__" and __package__ is None:
 from backend import db
 from backend.clustering import aggregate_responses, where_you_stand
 from backend.week import current_week_start_date, label_for_week_start, week_expires_at_iso
+try:
+    from deep_translator import GoogleTranslator
+    HAS_TRANSLATOR = True
+except ImportError:
+    HAS_TRANSLATOR = False
 
+# Simple in-memory translation cache (deep-translator) to avoid hitting rate limits
+# Key: (text, dest_lang), Value: translated_text
+_TRANS_CACHE: dict[tuple[str, str], str] = {}
+
+def _translate_text(text: str, dest_lang: str) -> str:
+    if not HAS_TRANSLATOR or not text or dest_lang in ("en", "auto", ""):
+        return text
+    
+    # Check cache
+    key = (text, dest_lang)
+    if key in _TRANS_CACHE:
+        return _TRANS_CACHE[key]
+    
+    try:
+        # Limit length to avoid abuse
+        if len(text) > 1000:
+            return text
+        
+        translated = GoogleTranslator(source='auto', target=dest_lang).translate(text)
+        if translated:
+            _TRANS_CACHE[key] = translated
+            return translated
+    except Exception as e:
+        # Fallback to original
+        print(f"Translation error: {e}")
+        pass
+    
+    return text
 
 def create_app() -> Flask:
     app = Flask(
@@ -443,6 +476,7 @@ def create_app() -> Flask:
 
     @app.get("/api/home")
     def api_home():
+        target_lang = request.args.get("lang", "en")
         with db.connect() as conn:
             current = _get_current_week_row(conn)
             _maybe_lock_week(conn, current)
@@ -461,19 +495,29 @@ def create_app() -> Flask:
                 last_payload = {
                     "week_label": label_for_week_start(last["week_start_date"]),
                     "week_start_date": last["week_start_date"],
-                    "question_text": last["question_text"],
+                    "question_text": _translate_text(last["question_text"], target_lang),
                     "top_insights": last_agg["top_insights"],
                 }
 
             # Expose current question, but not current aggregated results until the client submits.
+            current_opts = _get_options(conn, int(current["id"])) if (current["question_type"] == "multiple_choice") else []
+            # Translate options if present
+            translated_opts = []
+            for opt in current_opts:
+                translated_opts.append({
+                    "id": opt["id"],
+                    "week_id": opt["week_id"],
+                    "option_text": _translate_text(opt["option_text"], target_lang)
+                })
+
             current_payload = {
                 "week_label": label_for_week_start(current["week_start_date"]),
                 "week_start_date": current["week_start_date"],
-                "question_text": current["question_text"],
+                "question_text": _translate_text(current["question_text"], target_lang),
                 "question_type": (current["question_type"] or "free_text"),
                 "expires_at": current["expires_at"],
                 "is_locked": bool(int(current["is_locked"] or 0)),
-                "options": _get_options(conn, int(current["id"])) if (current["question_type"] == "multiple_choice") else [],
+                "options": translated_opts,
                 "can_view_results": has_submitted(int(current["id"])),
             }
 
@@ -1311,10 +1355,12 @@ def create_app() -> Flask:
                 """
                 INSERT INTO weeks (week_start_date, question_text, question_type, expires_at, created_at, is_current)
                 VALUES (?, ?, ?, ?, ?, 1)
+                RETURNING id
                 """,
                 (new_week_start, question_text, question_type, week_expires_at_iso(new_week_start), db.utc_now_iso()),
             )
-            new_id = conn.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
+            # With RETURNING id, the executed cursor now has the result.
+            new_id = conn.fetchone()["id"]
 
             if question_type == "multiple_choice":
                 _set_options(conn, int(new_id), options)

@@ -8,8 +8,18 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Any, Protocol, runtime_checkable
+
+try:
+    import psycopg2
+    import psycopg2.extras
+    from psycopg2.extensions import connection as PgConnection
+    HAS_POSTGRES = True
+except ImportError:
+    HAS_POSTGRES = False
 
 
 def utc_now_iso() -> str:
@@ -18,21 +28,140 @@ def utc_now_iso() -> str:
 
 @dataclass(frozen=True)
 class DbConfig:
-    db_path: str
+    db_path: str | None = None
+    db_url: str | None = None
 
 
 def get_db_config() -> DbConfig:
-    # Store DB beside backend for a simple MVP.
+    # If DATABASE_URL is set, use it (Postgres).
+    # Otherwise fallback to SQLite file.
+    db_url = os.environ.get("DATABASE_URL")
+    if db_url:
+        return DbConfig(db_url=db_url)
+    
     default_path = os.path.join(os.path.dirname(__file__), "one_honest_question.sqlite")
     return DbConfig(db_path=os.environ.get("DB_PATH", default_path))
 
 
-def connect() -> sqlite3.Connection:
+class DBAdapter:
+    """Interface to unify SQLite and Postgres interactions."""
+    def execute(self, sql: str, params: tuple = ()) -> Any: ...
+    def executescript(self, sql: str) -> None: ...
+    def fetchone(self) -> Any: ...
+    def fetchall(self) -> list[Any]: ...
+    def commit(self) -> None: ...
+    def close(self) -> None: ...
+    def __enter__(self) -> "DBAdapter": ...
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None: ...
+
+
+class SQLiteAdapter(DBAdapter):
+    def __init__(self, path: str):
+        self._conn = sqlite3.connect(path)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA foreign_keys = ON")
+        self._cursor = None
+
+    def execute(self, sql: str, params: tuple = ()) -> Any:
+        # SQLite uses ? placeholders.
+        self._cursor = self._conn.execute(sql, params)
+        return self._cursor
+
+    def executescript(self, sql: str) -> None:
+        self._conn.executescript(sql)
+
+    def fetchone(self) -> Any:
+        return self._cursor.fetchone() if self._cursor else None
+
+    def fetchall(self) -> list[Any]:
+        return self._cursor.fetchall() if self._cursor else []
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type:
+            self._conn.rollback()
+        else:
+            self._conn.commit()
+        self.close()
+
+    def get_raw_conn(self):
+        return self._conn
+
+
+class PostgresAdapter(DBAdapter):
+    def __init__(self, dsn: str):
+        if not HAS_POSTGRES:
+            raise RuntimeError("psycopg2 not installed. Cannot connect to Postgres.")
+        self._conn = psycopg2.connect(dsn)
+        self._cursor = self._conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+
+    def execute(self, sql: str, params: tuple = ()) -> Any:
+        # Transform ? -> %s for Postgres
+        # Simple regex replacement (assumes ? not in strings, strict enough for this app)
+        pg_sql = re.sub(r'\?', '%s', sql)
+        self._cursor.execute(pg_sql, params)
+        return self._cursor
+
+    def executescript(self, sql: str) -> None:
+        # Postgres driver lacks executescript, split simple statements
+        # Note: This is brittle for complex logic but sufficient for simple schema.
+        # Ideally, use proper migrations (alembic) for Postgres.
+        pg_sql = re.sub(r'\?', '%s', sql)
+        # Handle SQLite-specific syntax removals
+        pg_sql = pg_sql.replace("AUTOINCREMENT", "") # SERIAL handles auto inc
+        
+        # Split by semicolon but ignore inside trigger/functions (basic split)
+        statements = [s.strip() for s in pg_sql.split(';') if s.strip()]
+        for stmt in statements:
+            # Fix SQLite primary key syntax to Postgres SERIAL if needed
+            if "INTEGER PRIMARY KEY" in stmt and "CREATE TABLE" in stmt:
+                stmt = stmt.replace("INTEGER PRIMARY KEY", "SERIAL PRIMARY KEY")
+            
+            try:
+                self._cursor.execute(stmt)
+            except Exception as e:
+                # Ignore "already exists" errors for MVP "idempotency"
+                self._conn.rollback() 
+                # Re-raise unless it's innocent
+                if "already exists" not in str(e):
+                    raise e
+
+    def fetchone(self) -> Any:
+        return self._cursor.fetchone()
+
+    def fetchall(self) -> list[Any]:
+        return self._cursor.fetchall()
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type:
+            self._conn.rollback()
+        else:
+            self._conn.commit()
+        self.close()
+
+
+def connect() -> DBAdapter:
     cfg = get_db_config()
-    conn = sqlite3.connect(cfg.db_path)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+    if cfg.db_url:
+        return PostgresAdapter(cfg.db_url)
+    return SQLiteAdapter(cfg.db_path)
 
 
 def init_db() -> None:
@@ -46,12 +175,31 @@ def init_db() -> None:
         ensure_question_pool_seed(conn)
 
 
-def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
+def _table_columns(conn: DBAdapter, table: str) -> set[str]:
+    cfg = get_db_config()
+    if cfg.db_url:
+        # Postgres introspection
+        conn.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = ?",
+            (table,)
+        )
+        return {r["column_name"] for r in conn.fetchall()}
+    
+    # SQLite introspection
+    # Using private access to raw conn if needed, but better to execute PRAGMA via adapter
+    # The adapter.execute returns cursor/iterator
     rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
     return {r["name"] for r in rows}
 
 
-def _index_exists(conn: sqlite3.Connection, index_name: str) -> bool:
+def _index_exists(conn: DBAdapter, index_name: str) -> bool:
+    cfg = get_db_config()
+    if cfg.db_url:
+        conn.execute(
+            "SELECT 1 FROM pg_indexes WHERE indexname = ?", (index_name,)
+        )
+        return bool(conn.fetchone())
+
     row = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ? LIMIT 1",
         (index_name,),
@@ -59,14 +207,24 @@ def _index_exists(conn: sqlite3.Connection, index_name: str) -> bool:
     return bool(row)
 
 
-def migrate_db(conn: sqlite3.Connection) -> None:
+def migrate_db(conn: DBAdapter) -> None:
     """Best-effort migrations for evolving the MVP schema.
 
     SQLite does not apply new columns when using CREATE TABLE IF NOT EXISTS.
     This function adds missing columns/tables/indexes in-place.
     """
+    cfg = get_db_config()
+    existing_tables = set()
+    
+    if cfg.db_url:
+        conn.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'")
+        existing_tables = {r["table_name"] for r in conn.fetchall()}
+    else:
+        rows = conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+        existing_tables = {r["name"] for r in rows}
+
     # weeks: question type + locking
-    if "weeks" in {r["name"] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}:
+    if "weeks" in existing_tables:
         cols = _table_columns(conn, "weeks")
         if "question_type" not in cols:
             conn.execute("ALTER TABLE weeks ADD COLUMN question_type TEXT NOT NULL DEFAULT 'free_text'")
@@ -241,7 +399,7 @@ def migrate_db(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
-def ensure_question_pool_seed(conn: sqlite3.Connection) -> None:
+def ensure_question_pool_seed(conn: DBAdapter) -> None:
     """Seed a starter question pool if it's empty.
 
     This keeps the app usable out-of-the-box and enables automatic weekly rollover.
@@ -320,7 +478,10 @@ def ensure_seed_week() -> None:
             """,
             (week_start, question_text, question_type, week_expires_at_iso(week_start), now),
         )
-        week_id = int(conn.execute("SELECT last_insert_rowid() AS id").fetchone()["id"])
+        
+        # Portable ID retrieval (avoids last_insert_rowid vs RETURNING differences)
+        week_row = conn.execute("SELECT id FROM weeks WHERE week_start_date = ?", (week_start,)).fetchone()
+        week_id = week_row["id"]
 
         if question_type == "multiple_choice" and options_text:
             lines = [ln.strip() for ln in str(options_text).splitlines() if ln.strip()]
