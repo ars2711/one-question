@@ -186,6 +186,7 @@ const App = {
 
 		const root = document.documentElement;
 		const theme = root.getAttribute("data-theme") || "normal";
+		const mode = root.getAttribute("data-mode") || "dark";
 		const style = getComputedStyle(document.body);
 		const primary = (
 			style.getPropertyValue("--primary-color") || "#3b82f6"
@@ -202,6 +203,15 @@ const App = {
 			'meta[name="msapplication-TileColor"]',
 		);
 		if (msTile) msTile.setAttribute("content", bg);
+		const statusBar = document.querySelector(
+			'meta[name="apple-mobile-web-app-status-bar-style"]',
+		);
+		if (statusBar) {
+			statusBar.setAttribute(
+				"content",
+				mode === "light" ? "default" : "black-translucent",
+			);
+		}
 		const maskIcon = document.querySelector('link[rel="mask-icon"]');
 		if (maskIcon && primary) maskIcon.setAttribute("color", primary);
 

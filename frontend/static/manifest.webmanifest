@@ -6,7 +6,7 @@
   "display": "standalone",
   "background_color": "#0f1115",
   "theme_color": "#0f1115",
-  "description": "One weekly question. Anonymous answers. Aggregated insights.",
+  "description": "One question each week — share your honest answer and see the community’s aggregated insights.",
   "icons": [
     {
       "src": "/static/icon.svg",

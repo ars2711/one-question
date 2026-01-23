@@ -8,26 +8,39 @@
     />
     <meta name="theme-color" content="#0f1115" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="msapplication-TileColor" content="#0f1115" />
 
     <title>{{ meta_title|default('One Question')|e }}</title>
-    <meta name="description" content="{{ meta_description|default('One weekly question. Anonymous answers. Aggregated insights.')|e }}" />
+    <meta name="description" content="{{ meta_description|default('One question each week — share your honest answer and see the community’s aggregated insights.')|e }}" />
     <meta name="robots" content="{{ meta_robots|default('index,follow')|e }}" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="canonical" href="{{ canonical_url|default('/')|e }}" />
 
     <meta property="og:type" content="website" />
     <meta property="og:title" content="{{ meta_title|default('One Question')|e }}" />
-    <meta property="og:description" content="{{ meta_description|default('One weekly question. Anonymous answers. Aggregated insights.')|e }}" />
+    <meta property="og:description" content="{{ meta_description|default('One question each week — share your honest answer and see the community’s aggregated insights.')|e }}" />
     <meta property="og:url" content="{{ canonical_url|default('/')|e }}" />
+    <meta property="og:site_name" content="{{ meta_site_name|default(meta_title|default('One Question'))|e }}" />
     {% if meta_image_url %}
     <meta property="og:image" content="{{ meta_image_url|e }}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/svg+xml" />
+    <meta property="og:image:alt" content="{{ meta_title|default('One Question')|e }}" />
     {% endif %}
 
     <meta name="twitter:card" content="{% if meta_image_url %}summary_large_image{% else %}summary{% endif %}" />
     <meta name="twitter:title" content="{{ meta_title|default('One Question')|e }}" />
-    <meta name="twitter:description" content="{{ meta_description|default('One weekly question. Anonymous answers. Aggregated insights.')|e }}" />
+    <meta name="twitter:description" content="{{ meta_description|default('One question each week — share your honest answer and see the community’s aggregated insights.')|e }}" />
+    {% if meta_twitter_site %}
+    <meta name="twitter:site" content="{{ meta_twitter_site|e }}" />
+    {% endif %}
+    {% if meta_twitter_creator %}
+    <meta name="twitter:creator" content="{{ meta_twitter_creator|e }}" />
+    {% endif %}
     {% if meta_image_url %}
     <meta name="twitter:image" content="{{ meta_image_url|e }}" />
+    <meta name="twitter:image:alt" content="{{ meta_title|default('One Question')|e }}" />
     {% endif %}
 
     <meta name="application-name" content="{{ meta_title|default('One Question')|e }}" />

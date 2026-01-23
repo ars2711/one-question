@@ -283,12 +283,20 @@ def create_app() -> Flask:
         meta_title = os.environ.get("META_TITLE", "One Question")
         meta_description = os.environ.get(
             "META_DESCRIPTION",
-            "One weekly question. Anonymous answers. Aggregated insights.",
+            "One question each week — share your honest answer and see the community’s aggregated insights.",
         )
         meta_image_url = os.environ.get("META_IMAGE_URL")
-        if not meta_image_url and public_base_url:
-            # Social platforms prefer absolute URLs.
-            meta_image_url = f"{public_base_url}/static/icon.svg"
+        if not meta_image_url:
+            default_image_path = "/static/og-image.svg"
+            if public_base_url:
+                # Social platforms prefer absolute URLs.
+                meta_image_url = f"{public_base_url}{default_image_path}"
+            else:
+                meta_image_url = default_image_path
+
+        meta_site_name = os.environ.get("META_SITE_NAME", meta_title)
+        meta_twitter_site = os.environ.get("META_TWITTER_SITE", "")
+        meta_twitter_creator = os.environ.get("META_TWITTER_CREATOR", "")
 
         meta_robots = os.environ.get("META_ROBOTS", "index,follow")
 
@@ -300,6 +308,9 @@ def create_app() -> Flask:
             canonical_url=canonical_url,
             public_base_url=public_base_url,
             meta_robots=meta_robots,
+            meta_site_name=meta_site_name,
+            meta_twitter_site=meta_twitter_site,
+            meta_twitter_creator=meta_twitter_creator,
         )
 
     def _ensure_csrf() -> str:
