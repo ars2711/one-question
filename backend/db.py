@@ -114,14 +114,18 @@ class PostgresAdapter(DBAdapter):
         # Postgres driver lacks executescript, split simple statements
         # Note: This is brittle for complex logic but sufficient for simple schema.
         # Ideally, use proper migrations (alembic) for Postgres.
-        pg_sql = re.sub(r'\?', '%s', sql)
+
+        # Remove SQLite specific PRAGMA lines
+        pg_sql = re.sub(r'^\s*PRAGMA\s+.*$', '', sql, flags=re.MULTILINE | re.IGNORECASE)
+
+        pg_sql = re.sub(r'\?', '%s', pg_sql)
         # Handle SQLite-specific syntax removals
         pg_sql = pg_sql.replace("AUTOINCREMENT", "") # SERIAL handles auto inc
         
         # Split by semicolon but ignore inside trigger/functions (basic split)
         statements = [s.strip() for s in pg_sql.split(';') if s.strip()]
         for stmt in statements:
-            # Fix SQLite primary key syntax to Postgres SERIAL if needed
+             # Fix SQLite primary key syntax to Postgres SERIAL if needed
             if "INTEGER PRIMARY KEY" in stmt and "CREATE TABLE" in stmt:
                 stmt = stmt.replace("INTEGER PRIMARY KEY", "SERIAL PRIMARY KEY")
             
