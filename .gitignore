@@ -36,3 +36,5 @@ Thumbs.db
 # Build artifacts (just in case)
 dist/
 build/
+
+DEPLOY.md
