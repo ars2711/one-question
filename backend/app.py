@@ -962,12 +962,18 @@ def create_app() -> Flask:
     ):
         csrf = _ensure_csrf()
 
+
         with db.connect() as conn:
             current = _get_current_week_row(conn)
             _maybe_lock_week(conn, current)
             current_agg = _get_week_aggregate(conn, current)
             total_subs = conn.execute("SELECT COUNT(*) AS c FROM subscriptions").fetchone()["c"]
 
+            # New Stats
+            dashboard_stats = db.get_dashboard_stats()
+            recent_limit = request.args.get("limit", 50, type=int)
+            recent_responses = db.get_recent_responses(recent_limit)
+            
             current_options = _get_options(conn, int(current["id"])) if (current["question_type"] == "multiple_choice") else []
             current_options_text = "\n".join([o["text"] for o in current_options])
 
@@ -1056,8 +1062,12 @@ def create_app() -> Flask:
             suggested_options_text=suggested_options_text,
             selected_suggestion_id=selected_suggestion_id,
             selected_pool_id=selected_pool_id,
+
             total_responses=current_agg["total_responses"],
             total_subscriptions=total_subs,
+            dashboard_stats=dashboard_stats,
+            recent_responses=recent_responses,
+            recent_limit=recent_limit,
             message=message,
             error=error,
             insight_1=insight_1,

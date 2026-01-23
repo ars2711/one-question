@@ -445,6 +445,42 @@ def ensure_question_pool_seed(conn: DBAdapter) -> None:
     conn.commit()
 
 
+
+def get_dashboard_stats() -> dict[str, int]:
+    with connect() as conn:
+        total_responses = conn.execute("SELECT COUNT(*) as c FROM responses").fetchone()["c"]
+        
+        # Count unique sids
+        unique_visitors = conn.execute("SELECT COUNT(DISTINCT sid) as c FROM responses").fetchone()["c"]
+        
+        today_iso = utc_now_iso()[:10]  # YYYY-MM-DD
+        responses_today = conn.execute(
+            "SELECT COUNT(*) as c FROM responses WHERE created_at LIKE ?", 
+            (today_iso + '%',)
+        ).fetchone()["c"]
+        
+        return {
+            "total_responses": total_responses,
+            "unique_visitors": unique_visitors,
+            "responses_today": responses_today
+        }
+
+
+def get_recent_responses(limit: int = 50) -> list[dict[str, Any]]:
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT r.*, w.question_text
+            FROM responses r
+            LEFT JOIN weeks w ON r.week_id = w.id
+            ORDER BY r.created_at DESC
+            LIMIT ?
+            """,
+            (limit,)
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
 def ensure_seed_week() -> None:
     """Create an initial current week with an example question if none exists."""
     with connect() as conn:
