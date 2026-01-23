@@ -107,6 +107,13 @@ class PostgresAdapter(DBAdapter):
         # Transform ? -> %s for Postgres
         # Simple regex replacement (assumes ? not in strings, strict enough for this app)
         pg_sql = re.sub(r'\?', '%s', sql)
+        
+        # MVP compatibility fixes for SQLite -> Postgres syntax in migrate_db calls
+        if "CREATE TABLE" in pg_sql.upper():
+            pg_sql = pg_sql.replace("AUTOINCREMENT", "")
+            if "INTEGER PRIMARY KEY" in pg_sql:
+                pg_sql = pg_sql.replace("INTEGER PRIMARY KEY", "SERIAL PRIMARY KEY")
+
         self._cursor.execute(pg_sql, params)
         return self._cursor
 
