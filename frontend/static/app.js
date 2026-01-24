@@ -51,6 +51,7 @@ const App = {
 	},
 
 	init() {
+        this.handleLanding();
 		this.migratePrefs();
 		this.applyMode(this.state.mode);
 		this.applyTheme(this.state.theme);
@@ -61,6 +62,27 @@ const App = {
 		this.initPwa();
 		this.loadData();
 	},
+
+    handleLanding() {
+        const overlay = document.getElementById("landing-overlay");
+        if (!overlay) return;
+
+        const hasSeen = sessionStorage.getItem("seenLanding");
+        if (hasSeen) {
+            overlay.style.display = "none"; // Hide immediately
+        } else {
+            const btn = document.getElementById("enter-btn");
+            if (btn) {
+                btn.addEventListener("click", () => {
+                   overlay.classList.add("hidden");
+                   sessionStorage.setItem("seenLanding", "true");
+                   setTimeout(() => {
+                       overlay.style.display = "none";
+                   }, 800); // Wait for transition
+                });
+            }
+        }
+    },
 
 	migratePrefs() {
 		const legacy = Prefs.get("theme", "");
