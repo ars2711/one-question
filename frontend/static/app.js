@@ -1041,99 +1041,21 @@ const App = {
 
 	initGeoLists() {
 		this.geo = {
-			countries: [
-				"United States",
-				"Canada",
-				"United Kingdom",
-				"Ireland",
-				"Australia",
-				"New Zealand",
-				"India",
-				"Pakistan",
-				"Bangladesh",
-				"Sri Lanka",
-				"Germany",
-				"France",
-				"Spain",
-				"Italy",
-				"Netherlands",
-				"Sweden",
-				"Norway",
-				"Denmark",
-				"Brazil",
-				"Mexico",
-				"Argentina",
-				"Chile",
-				"Egypt",
-				"Saudi Arabia",
-				"United Arab Emirates",
-				"Morocco",
-				"South Africa",
-				"Nigeria",
-				"Kenya",
-				"China",
-				"Japan",
-				"South Korea",
-				"Indonesia",
-				"Philippines",
-				"Vietnam",
-				"Thailand",
-			],
-			citiesByCountry: {
-				"United States": [
-					"New York",
-					"Los Angeles",
-					"Chicago",
-					"Houston",
-					"Philadelphia",
-					"Phoenix",
-					"San Diego",
-					"Dallas",
-				],
-				Canada: [
-					"Toronto",
-					"Montreal",
-					"Vancouver",
-					"Calgary",
-					"Ottawa",
-					"Edmonton",
-				],
-				"United Kingdom": [
-					"London",
-					"Manchester",
-					"Birmingham",
-					"Leeds",
-					"Glasgow",
-					"Liverpool",
-				],
-				Australia: ["Sydney", "Melbourne", "Brisbane", "Perth", "Adelaide"],
-				India: [
-					"Delhi",
-					"Mumbai",
-					"Bengaluru",
-					"Hyderabad",
-					"Chennai",
-					"Kolkata",
-				],
-				Pakistan: [
-					"Karachi",
-					"Lahore",
-					"Islamabad",
-					"Rawalpindi",
-					"Faisalabad",
-				],
-				Germany: ["Berlin", "Hamburg", "Munich", "Cologne", "Frankfurt"],
-				France: ["Paris", "Marseille", "Lyon", "Toulouse", "Nice"],
-				Japan: ["Tokyo", "Osaka", "Kyoto", "Yokohama", "Nagoya"],
-				Brazil: [
-					"São Paulo",
-					"Rio de Janeiro",
-					"Brasília",
-					"Salvador",
-					"Fortaleza",
-				],
-			},
+			countries: [],
+			citiesByCountry: {},
 		};
+
+        // Load exhaustive list
+        fetch("/static/countries.json")
+            .then(r => r.json())
+            .then(data => {
+                this.geo.citiesByCountry = data;
+                this.geo.countries = Object.keys(data).sort();
+            })
+            .catch(() => {
+                // Fallback or silent fail
+                console.warn("Could not load geo data.");
+            });
 
 		this.combos = {};
 
