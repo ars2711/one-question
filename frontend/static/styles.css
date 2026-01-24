@@ -30,6 +30,10 @@
 html { color-scheme: dark; }
 html[data-mode="light"] { color-scheme: light; }
 
+body.no-scroll {
+    overflow: hidden;
+}
+
 [data-mode="light"] {
     --bg-page: #f8fafc;
     --bg-card: rgba(255, 255, 255, 0.8);

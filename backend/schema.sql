@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_subscriptions_email ON subscriptions(email) WHERE email IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS idx_subscriptions_phone ON subscriptions(phone) WHERE phone IS NOT NULL;
+-- Phone index is created in migrate_db to handle schema evolution safely
 
 CREATE TABLE IF NOT EXISTS push_subscriptions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

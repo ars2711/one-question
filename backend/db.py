@@ -407,15 +407,18 @@ def migrate_db(conn: DBAdapter) -> None:
             # Fall back to non-unique index if existing data violates uniqueness (e.g. Postgres UniqueViolation or SQLite IntegrityError)
             conn.execute("CREATE INDEX IF NOT EXISTS idx_responses_week_sid ON responses(week_id, sid)")
 
-    # Subscriptions: add phone if missing
+    # Subscriptions: check/add phone and index
     if "subscriptions" in existing_tables:
         cols = _table_columns(conn, "subscriptions")
         if "phone" not in cols:
             conn.execute("ALTER TABLE subscriptions ADD COLUMN phone TEXT")
+        
+        # Ensure index exists regardless of whether we just added the column or it existed
+        if not _index_exists(conn, "idx_subscriptions_phone"):
             try:
                 conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_subscriptions_phone ON subscriptions(phone) WHERE phone IS NOT NULL")
             except Exception:
-                # Fallback for simpler index on older SQLite or Postgres
+                # Fallback
                 conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_subscriptions_phone ON subscriptions(phone)")
 
     # Push subscriptions

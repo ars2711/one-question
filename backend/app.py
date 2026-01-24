@@ -497,7 +497,7 @@ def create_app() -> Flask:
                 last_payload = {
                     "week_label": label_for_week_start(last["week_start_date"]),
                     "week_start_date": last["week_start_date"],
-                    "question_text": _translate_text(last["question_text"], target_lang),
+                    "question_text": last["question_text"],
                     "top_insights": last_agg["top_insights"],
                 }
 
@@ -515,7 +515,7 @@ def create_app() -> Flask:
             current_payload = {
                 "week_label": label_for_week_start(current["week_start_date"]),
                 "week_start_date": current["week_start_date"],
-                "question_text": _translate_text(current["question_text"], target_lang),
+                "question_text": current["question_text"],
                 "question_type": (current["question_type"] or "free_text"),
                 "expires_at": current["expires_at"],
                 "is_locked": bool(int(current["is_locked"] or 0)),
