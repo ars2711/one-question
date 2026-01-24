@@ -160,6 +160,21 @@ const App = {
 				this.submitSuggestion();
 			});
 		}
+
+        const subForm = document.getElementById("subscribe-form");
+        if (subForm) {
+            subForm.addEventListener("submit", (e) => {
+                e.preventDefault();
+                this.submitSubscription();
+            });
+        }
+
+        const pushBtn = document.getElementById("push-btn");
+        if (pushBtn) {
+            pushBtn.addEventListener("click", () => {
+                this.enablePushNotifications();
+            });
+        }
 	},
 
 	applyMode(mode) {
@@ -252,7 +267,18 @@ const App = {
 
 	initPwa() {
 		if ("serviceWorker" in navigator) {
-			navigator.serviceWorker.register("/static/sw.js").catch(() => null);
+			navigator.serviceWorker.register("/static/sw.js")
+            .then(reg => {
+                if ('PushManager' in window) {
+                   reg.pushManager.getSubscription().then(sub => {
+                       if (!sub) {
+                           const btn = document.getElementById("push-btn");
+                           if(btn) btn.classList.remove("hidden");
+                       }
+                   });
+                }
+            })
+            .catch(() => null);
 		}
 
 		window.addEventListener("beforeinstallprompt", (e) => {
@@ -1885,6 +1911,83 @@ const App = {
 			});
 		}
 	},
+
+	async submitSubscription() {
+		const email = document.getElementById("sub-email").value.trim();
+		const phone = document.getElementById("sub-phone").value.trim();
+		const status = document.getElementById("sub-status");
+        
+        status.textContent = "Subscribing...";
+        status.classList.remove("error", "success");
+
+		try {
+			const res = await fetch("/api/subscribe", {
+				method: "POST",
+				body: JSON.stringify({ email, phone }),
+			});
+            const data = await res.json();
+            
+			if (!res.ok) throw new Error(data.error || "Failed to subscribe");
+
+			status.textContent = "You’re on the list.";
+			status.classList.add("success");
+            document.getElementById("subscribe-form").reset();
+		} catch (e) {
+			status.textContent = e.message;
+			status.classList.add("error");
+		}
+	},
+
+    async enablePushNotifications() {
+        const btn = document.getElementById("push-btn");
+        const status = document.getElementById("push-status");
+        
+        if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+             status.textContent = "Push notifications not supported.";
+             return;
+        }
+
+        try {
+            const reg = await navigator.serviceWorker.ready;
+            const sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: await this.getVapidKey()
+            });
+            
+             await fetch("/api/subscribe-push", {
+                method: "POST",
+                body: JSON.stringify({ subscription: sub }),
+            });
+            
+            btn.classList.add("hidden");
+            status.textContent = "Notifications enabled!";
+            status.classList.add("success");
+
+        } catch (e) {
+            console.error(e);
+            status.textContent = "Could not enable notifications.";
+            status.classList.add("error");
+        }
+    },
+
+    async getVapidKey() {
+        const res = await fetch("/api/vapid-public-key");
+        const data = await res.json();
+        return this.urlBase64ToUint8Array(data.publicKey);
+    },
+
+    urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - base64String.length % 4) % 4);
+        const base64 = (base64String + padding)
+            .replace(/-/g, '+')
+            .replace(/_/g, '/');
+        const rawData = window.atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; ++i) {
+            outputArray[i] = rawData.charCodeAt(i);
+        }
+        return outputArray;
+    },
 };
 
 window.addEventListener("DOMContentLoaded", () => {

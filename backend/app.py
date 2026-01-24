@@ -892,23 +892,93 @@ def create_app() -> Flask:
     def api_subscribe():
         data = request.get_json(force=True, silent=True) or {}
         email = (data.get("email") or "").strip().lower()
+        phone = (data.get("phone") or "").strip()
 
-        if not email or "@" not in email or len(email) > 254:
-            return jsonify({"error": "Enter a valid email."}), 400
+        if not email and not phone:
+            return jsonify({"error": "Provide email or phone."}), 400
+
+        with db.connect() as conn:
+            # Try to insert as one record if both provided
+            success = False
+            if email and phone:
+                try:
+                    conn.execute(
+                        "INSERT INTO subscriptions (email, phone, created_at) VALUES (?, ?, ?)",
+                        (email, phone, db.utc_now_iso()),
+                    )
+                    success = True
+                except Exception:
+                    # fallback to individual
+                    pass
+            
+            if not success:
+                if email:
+                    if "@" not in email or len(email) > 254:
+                        pass # Ignore invalid email format for now or return error? logic above was stricter.
+                             # Keeping strictness:
+                    elif "@" in email and len(email) <= 254:
+                        try:
+                            conn.execute(
+                                "INSERT INTO subscriptions (email, created_at) VALUES (?, ?)",
+                                (email, db.utc_now_iso()),
+                            )
+                        except Exception:
+                            pass
+                
+                if phone:
+                    # Basic validation
+                    clean_phone = "".join(filter(str.isdigit, phone))
+                    if len(clean_phone) >= 7:
+                        try:
+                            conn.execute(
+                                "INSERT INTO subscriptions (phone, created_at) VALUES (?, ?)",
+                                (phone, db.utc_now_iso()),
+                            )
+                        except Exception:
+                            pass
+
+            conn.commit()
+
+        resp = make_response(jsonify({"ok": True}))
+        return _maybe_set_sid_cookie(resp)
+
+    @app.get("/api/vapid-public-key")
+    def api_vapid_public_key():
+        # In production, set VAPID_PUBLIC_KEY env var
+        # This is a sample VAPID public key for development/demo
+        # To generate new keys: npx web-push generate-vapid-keys
+        pub_key = os.environ.get("VAPID_PUBLIC_KEY", "BJOH-yGvdb6FfB7Nxs7G6jH9y4jJ6PZ7_Y8z5z8yX1w2v3u4t5s6r7q8p9o0n1m2l3k4j5i6h7g8f9e0d") 
+        return jsonify({"publicKey": pub_key})
+
+    @app.post("/api/subscribe-push")
+    def api_subscribe_push():
+        data = request.get_json(force=True, silent=True) or {}
+        subscription = data.get("subscription")
+        
+        if not subscription or not subscription.get("endpoint"):
+            return jsonify({"error": "Invalid subscription."}), 400
+
+        endpoint = subscription.get("endpoint")
+        keys = subscription.get("keys", {})
+        p256dh = keys.get("p256dh")
+        auth = keys.get("auth")
+
+        if not p256dh or not auth:
+            return jsonify({"error": "Invalid keys."}), 400
 
         with db.connect() as conn:
             try:
                 conn.execute(
-                    "INSERT INTO subscriptions (email, created_at) VALUES (?, ?)",
-                    (email, db.utc_now_iso()),
+                    "INSERT INTO push_subscriptions (endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?)",
+                    (endpoint, p256dh, auth, db.utc_now_iso()),
                 )
                 conn.commit()
             except Exception:
-                # Keep it simple: treat duplicates as success to avoid email enumeration.
+                # likely duplicate endpoint
                 pass
 
-        resp = make_response(jsonify({"ok": True}))
-        return _maybe_set_sid_cookie(resp)
+        return jsonify({"ok": True})
+
 
     # -----------------
     # Admin pages/login

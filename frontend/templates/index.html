@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -11,40 +11,71 @@
     <meta name="msapplication-TileColor" content="#0f1115" />
 
     <title>{{ meta_title|default('One Question')|e }}</title>
-    <meta name="description" content="{{ meta_description|default('One question each week — share your honest answer and see the community’s aggregated insights.')|e }}" />
+    <meta
+      name="description"
+      content="{{ meta_description|default('One question each week — share your honest answer and see the community’s aggregated insights.')|e }}"
+    />
     <meta name="robots" content="{{ meta_robots|default('index,follow')|e }}" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="canonical" href="{{ canonical_url|default('/')|e }}" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="{{ meta_title|default('One Question')|e }}" />
-    <meta property="og:description" content="{{ meta_description|default('One question each week — share your honest answer and see the community’s aggregated insights.')|e }}" />
+    <meta
+      property="og:title"
+      content="{{ meta_title|default('One Question')|e }}"
+    />
+    <meta
+      property="og:description"
+      content="{{ meta_description|default('One question each week — share your honest answer and see the community’s aggregated insights.')|e }}"
+    />
     <meta property="og:url" content="{{ canonical_url|default('/')|e }}" />
-    <meta property="og:site_name" content="{{ meta_site_name|default(meta_title|default('One Question'))|e }}" />
+    <meta
+      property="og:site_name"
+      content="{{ meta_site_name|default(meta_title|default('One Question'))|e }}"
+    />
     {% if meta_image_url %}
     <meta property="og:image" content="{{ meta_image_url|e }}" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/svg+xml" />
-    <meta property="og:image:alt" content="{{ meta_title|default('One Question')|e }}" />
+    <meta
+      property="og:image:alt"
+      content="{{ meta_title|default('One Question')|e }}"
+    />
     {% endif %}
 
-    <meta name="twitter:card" content="{% if meta_image_url %}summary_large_image{% else %}summary{% endif %}" />
-    <meta name="twitter:title" content="{{ meta_title|default('One Question')|e }}" />
-    <meta name="twitter:description" content="{{ meta_description|default('One question each week — share your honest answer and see the community’s aggregated insights.')|e }}" />
+    <meta
+      name="twitter:card"
+      content="{% if meta_image_url %}summary_large_image{% else %}summary{% endif %}"
+    />
+    <meta
+      name="twitter:title"
+      content="{{ meta_title|default('One Question')|e }}"
+    />
+    <meta
+      name="twitter:description"
+      content="{{ meta_description|default('One question each week — share your honest answer and see the community’s aggregated insights.')|e }}"
+    />
     {% if meta_twitter_site %}
     <meta name="twitter:site" content="{{ meta_twitter_site|e }}" />
-    {% endif %}
-    {% if meta_twitter_creator %}
+    {% endif %} {% if meta_twitter_creator %}
     <meta name="twitter:creator" content="{{ meta_twitter_creator|e }}" />
-    {% endif %}
-    {% if meta_image_url %}
+    {% endif %} {% if meta_image_url %}
     <meta name="twitter:image" content="{{ meta_image_url|e }}" />
-    <meta name="twitter:image:alt" content="{{ meta_title|default('One Question')|e }}" />
+    <meta
+      name="twitter:image:alt"
+      content="{{ meta_title|default('One Question')|e }}"
+    />
     {% endif %}
 
-    <meta name="application-name" content="{{ meta_title|default('One Question')|e }}" />
-    <meta name="apple-mobile-web-app-title" content="{{ meta_title|default('One Question')|e }}" />
+    <meta
+      name="application-name"
+      content="{{ meta_title|default('One Question')|e }}"
+    />
+    <meta
+      name="apple-mobile-web-app-title"
+      content="{{ meta_title|default('One Question')|e }}"
+    />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta
       name="apple-mobile-web-app-status-bar-style"
@@ -497,6 +528,56 @@
           </div>
           <p id="suggest-status" class="status-msg"></p>
         </form>
+      </section>
+
+      <section
+        class="card"
+        style="margin-top: 24px"
+        aria-labelledby="subscribe-heading"
+        data-aos="fade-up"
+        data-aos-duration="700"
+      >
+        <h3 id="subscribe-heading" class="suggest-title">
+          <i class="bi bi-bell" aria-hidden="true"></i>
+          <span data-i18n="subscribeTitle">Stay in the Loop</span>
+        </h3>
+        <p class="subtitle" data-i18n="subscribeNote">
+          Get notified when the new question drops. No spam.
+        </p>
+        <form id="subscribe-form" class="suggest-form">
+            <div class="suggest-row">
+              <label class="sr-only" for="sub-email" data-i18n="emailLabel">Email</label>
+              <input
+                id="sub-email"
+                type="email"
+                class="minimal-input"
+                placeholder="Email address"
+                autocomplete="email"
+              />
+              
+              <label class="sr-only" for="sub-phone" data-i18n="phoneLabel">Phone</label>
+              <input
+                id="sub-phone"
+                type="tel"
+                class="minimal-input"
+                placeholder="Phone (optional for SMS)"
+                autocomplete="tel"
+              />
+
+              <button id="sub-btn" class="primary-btn" type="submit">
+                <span class="btn-text"><span>Subscribe</span></span>
+                <div class="btn-fill"></div>
+              </button>
+            </div>
+            <p id="sub-status" class="status-msg"></p>
+        </form>
+        
+        <div class="push-notify-wrapper" style="margin-top: 1rem; text-align: center;">
+            <button id="push-btn" class="link-btn hidden">
+                <i class="bi bi-broadcast" style="margin-right: 5px;"></i> Enable Browser Notifications
+            </button>
+            <p id="push-status" class="status-msg"></p>
+        </div>
       </section>
 
       <footer class="site-footer">
