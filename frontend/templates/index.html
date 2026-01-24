@@ -344,9 +344,21 @@
         </form>
 
         <div id="already-answered-all" class="already-answered hidden">
-          <p data-i18n="alreadyAnswered">
-            You’ve added your voice to the collective.
-          </p>
+          <div class="post-submit-prompt">
+            <i class="bi bi-check-circle-fill success-icon"></i>
+            <h3>You’re in.</h3>
+            <p>
+              We don't spam. We don't sell data. We send <strong>one</strong> notification when the new question drops. It's concise, aggregated, and worth it.
+            </p>
+             <button
+              id="scroll-to-subscribe"
+              class="primary-btn"
+              style="margin: 1rem auto; width: auto; padding: 0.6rem 1.2rem;"
+            >
+              <i class="bi bi-bell-fill"></i> Stay in the loop
+            </button>
+          </div>
+
           <button
             id="scroll-to-results"
             class="link-btn"

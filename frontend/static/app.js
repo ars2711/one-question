@@ -153,6 +153,16 @@ const App = {
 					.scrollIntoView({ behavior: "smooth" });
 			});
 
+        const scrollToSub = document.getElementById("scroll-to-subscribe");
+        if (scrollToSub) {
+            scrollToSub.addEventListener("click", () => {
+                const subSection = document.getElementById("subscribe-heading")?.closest("section");
+                if (subSection) subSection.scrollIntoView({ behavior: "smooth" });
+                 // Focus on email input
+                 setTimeout(() => document.getElementById("sub-email")?.focus(), 500);
+            });
+        }
+
 		const suggestForm = document.getElementById("suggest-form");
 		if (suggestForm) {
 			suggestForm.addEventListener("submit", (e) => {
