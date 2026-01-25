@@ -364,12 +364,14 @@
             <i class="bi bi-check-circle-fill success-icon"></i>
             <h3>You’re in.</h3>
             <p>
-              We don't spam. We don't sell data. We send <strong>one</strong> notification when the new question drops. It's concise, aggregated, and worth it.
+              We don't spam. We don't sell data. We send
+              <strong>one</strong> notification when the new question drops.
+              It's concise, aggregated, and worth it.
             </p>
-             <button
+            <button
               id="scroll-to-subscribe"
               class="primary-btn"
-              style="margin: 1rem auto; width: auto; padding: 0.6rem 1.2rem;"
+              style="margin: 1rem auto; width: auto; padding: 0.6rem 1.2rem"
             >
               <i class="bi bi-bell-fill"></i> Stay in the loop
             </button>
@@ -491,7 +493,8 @@
           <span data-i18n="suggestTitle">Cast Your Idea</span>
         </h3>
         <p class="subtitle" data-i18n="suggestNote">
-          Into the void. If it resonates, it might just become next week's mystery.
+          Into the void. If it resonates, it might just become next week's
+          mystery.
         </p>
         <form id="suggest-form" class="suggest-form">
           <label
@@ -559,6 +562,7 @@
       </section>
 
       <section
+        id="subscribe-card"
         class="card highlight-card"
         style="margin-top: 24px"
         aria-labelledby="subscribe-heading"
@@ -570,41 +574,50 @@
           <span data-i18n="subscribeTitle">Join the Inner Circle</span>
         </h3>
         <p class="subtitle" data-i18n="subscribeNote">
-          Don't miss a beat. Be the first to know when the next question drops. No noise, just the signal.
+          Don't miss a beat. Be the first to know when the next question drops.
+          No noise, just the signal.
         </p>
         <form id="subscribe-form" class="suggest-form">
-            <div class="suggest-row">
-              <label class="sr-only" for="sub-email" data-i18n="emailLabel">Email</label>
-              <input
-                id="sub-email"
-                type="email"
-                class="minimal-input"
-                placeholder="your@email.com"
-                autocomplete="email"
-              />
-              
-              <label class="sr-only" for="sub-phone" data-i18n="phoneLabel">Phone</label>
-              <input
-                id="sub-phone"
-                type="tel"
-                class="minimal-input"
-                placeholder="Phone (optional for SMS)"
-                autocomplete="tel"
-              />
+          <div class="suggest-row">
+            <label class="sr-only" for="sub-email" data-i18n="emailLabel"
+              >Email</label
+            >
+            <input
+              id="sub-email"
+              type="email"
+              class="minimal-input"
+              placeholder="your@email.com"
+              autocomplete="email"
+            />
 
-              <button id="sub-btn" class="primary-btn" type="submit">
-                <span class="btn-text"><span>Subscribe</span></span>
-                <div class="btn-fill"></div>
-              </button>
-            </div>
-            <p id="sub-status" class="status-msg"></p>
-        </form>
-        
-        <div class="push-notify-wrapper" style="margin-top: 1rem; text-align: center;">
-            <button id="push-btn" class="link-btn hidden">
-                <i class="bi bi-broadcast" style="margin-right: 5px;"></i> Enable Browser Notifications
+            <label class="sr-only" for="sub-phone" data-i18n="phoneLabel"
+              >Phone</label
+            >
+            <input
+              id="sub-phone"
+              type="tel"
+              class="minimal-input"
+              placeholder="Phone (optional for SMS)"
+              autocomplete="tel"
+            />
+
+            <button id="sub-btn" class="primary-btn" type="submit">
+              <span class="btn-text"><span>Subscribe</span></span>
+              <div class="btn-fill"></div>
             </button>
-            <p id="push-status" class="status-msg"></p>
+          </div>
+          <p id="sub-status" class="status-msg"></p>
+        </form>
+
+        <div
+          class="push-notify-wrapper"
+          style="margin-top: 1rem; text-align: center"
+        >
+          <button id="push-btn" class="link-btn hidden">
+            <i class="bi bi-broadcast" style="margin-right: 5px"></i> Enable
+            Browser Notifications
+          </button>
+          <p id="push-status" class="status-msg"></p>
         </div>
       </section>
 

@@ -53,36 +53,39 @@ const App = {
 	init() {
 		this.migratePrefs();
 
-        // Auto-detect mode if not set
-        const savedMode = Prefs.get("mode", null);
-        if (!savedMode) {
-             if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
-                 this.state.mode = "light";
-             } else {
-                 this.state.mode = "dark";
-             }
-        }
-        
-        // Auto-detect lang if not set
-        const savedLang = Prefs.get("lang", null);
-        if (!savedLang) {
-            const browserLang = (navigator.language || "en").toLowerCase();
-            // simple match for first 2 chars
-            const short = browserLang.substring(0, 2);
-            const supported = ["en", "de", "pt", "hi", "ar", "ur"];
-            if (supported.includes(short)) {
-                this.state.lang = short;
-            } else {
-                this.state.lang = "en";
-            }
-        } else {
-            this.state.lang = savedLang;
-        }
+		// Auto-detect mode if not set
+		const savedMode = Prefs.get("mode", null);
+		if (!savedMode) {
+			if (
+				window.matchMedia &&
+				window.matchMedia("(prefers-color-scheme: light)").matches
+			) {
+				this.state.mode = "light";
+			} else {
+				this.state.mode = "dark";
+			}
+		}
 
-        // 1. Detect if we should show landing (which pauses everything)
-        // Check session storage
-        const hasSeen = sessionStorage.getItem("seenLanding");
-        const shouldShowLanding = !hasSeen;
+		// Auto-detect lang if not set
+		const savedLang = Prefs.get("lang", null);
+		if (!savedLang) {
+			const browserLang = (navigator.language || "en").toLowerCase();
+			// simple match for first 2 chars
+			const short = browserLang.substring(0, 2);
+			const supported = ["en", "de", "pt", "hi", "ar", "ur"];
+			if (supported.includes(short)) {
+				this.state.lang = short;
+			} else {
+				this.state.lang = "en";
+			}
+		} else {
+			this.state.lang = savedLang;
+		}
+
+		// 1. Detect if we should show landing (which pauses everything)
+		// Check session storage
+		const hasSeen = sessionStorage.getItem("seenLanding");
+		const shouldShowLanding = !hasSeen;
 
 		this.applyMode(this.state.mode);
 		this.applyTheme(this.state.theme);
@@ -91,44 +94,44 @@ const App = {
 		this.initI18n();
 		this.initGeoLists();
 		this.initPwa();
-        
-        // Start loading data immediately in the background
-        this.loadData();
 
-        if (shouldShowLanding) {
-             document.body.classList.add("no-scroll");
-             const overlay = document.getElementById("landing-overlay");
-             if (overlay) overlay.classList.remove("hidden");
-             
-             // Wait for user to enter
-             const entBtn = document.getElementById("enter-btn");
-             if (entBtn) {
-                 entBtn.addEventListener("click", () => {
-                     this.closeLanding(overlay);
-                 });
-             }
-        } else {
-             const overlay = document.getElementById("landing-overlay");
-             if(overlay) overlay.style.display = "none";
-             this.initMotion();
-        }
+		// Start loading data immediately in the background
+		this.loadData();
+
+		if (shouldShowLanding) {
+			document.body.classList.add("no-scroll");
+			const overlay = document.getElementById("landing-overlay");
+			if (overlay) overlay.classList.remove("hidden");
+
+			// Wait for user to enter
+			const entBtn = document.getElementById("enter-btn");
+			if (entBtn) {
+				entBtn.addEventListener("click", () => {
+					this.closeLanding(overlay);
+				});
+			}
+		} else {
+			const overlay = document.getElementById("landing-overlay");
+			if (overlay) overlay.style.display = "none";
+			this.initMotion();
+		}
 	},
 
-    closeLanding(overlay) {
-        overlay.classList.add("hidden");
-        document.body.classList.remove("no-scroll");
-        sessionStorage.setItem("seenLanding", "true");
-        // Start app / animations after transition
-        setTimeout(() => {
-            overlay.style.display = "none";
-            this.initMotion();
-        }, 800);
-    },
+	closeLanding(overlay) {
+		overlay.classList.add("hidden");
+		document.body.classList.remove("no-scroll");
+		sessionStorage.setItem("seenLanding", "true");
+		// Start app / animations after transition
+		setTimeout(() => {
+			overlay.style.display = "none";
+			this.initMotion();
+		}, 800);
+	},
 
-    startMainApp() {
-        this.initMotion();
-        this.loadData();
-    },
+	startMainApp() {
+		this.initMotion();
+		this.loadData();
+	},
 
 	migratePrefs() {
 		const legacy = Prefs.get("theme", "");
@@ -197,7 +200,7 @@ const App = {
 				this.state.lang = langSelect.value;
 				Prefs.set("lang", this.state.lang);
 				this.applyI18n();
-                this.loadData(); // Re-fetch data to get translated question
+				this.loadData(); // Re-fetch data to get translated question
 			});
 		}
 
@@ -222,15 +225,17 @@ const App = {
 					.scrollIntoView({ behavior: "smooth" });
 			});
 
-        const scrollToSub = document.getElementById("scroll-to-subscribe");
-        if (scrollToSub) {
-            scrollToSub.addEventListener("click", () => {
-                const subSection = document.getElementById("subscribe-heading")?.closest("section");
-                if (subSection) subSection.scrollIntoView({ behavior: "smooth" });
-                 // Focus on email input
-                 setTimeout(() => document.getElementById("sub-email")?.focus(), 500);
-            });
-        }
+		const scrollToSub = document.getElementById("scroll-to-subscribe");
+		if (scrollToSub) {
+			scrollToSub.addEventListener("click", () => {
+				const subSection = document
+					.getElementById("subscribe-heading")
+					?.closest("section");
+				if (subSection) subSection.scrollIntoView({ behavior: "smooth" });
+				// Focus on email input
+				setTimeout(() => document.getElementById("sub-email")?.focus(), 500);
+			});
+		}
 
 		const suggestForm = document.getElementById("suggest-form");
 		if (suggestForm) {
@@ -240,20 +245,20 @@ const App = {
 			});
 		}
 
-        const subForm = document.getElementById("subscribe-form");
-        if (subForm) {
-            subForm.addEventListener("submit", (e) => {
-                e.preventDefault();
-                this.submitSubscription();
-            });
-        }
+		const subForm = document.getElementById("subscribe-form");
+		if (subForm) {
+			subForm.addEventListener("submit", (e) => {
+				e.preventDefault();
+				this.submitSubscription();
+			});
+		}
 
-        const pushBtn = document.getElementById("push-btn");
-        if (pushBtn) {
-            pushBtn.addEventListener("click", () => {
-                this.enablePushNotifications();
-            });
-        }
+		const pushBtn = document.getElementById("push-btn");
+		if (pushBtn) {
+			pushBtn.addEventListener("click", () => {
+				this.enablePushNotifications();
+			});
+		}
 	},
 
 	applyMode(mode) {
@@ -346,18 +351,19 @@ const App = {
 
 	initPwa() {
 		if ("serviceWorker" in navigator) {
-			navigator.serviceWorker.register("/static/sw.js")
-            .then(reg => {
-                if ('PushManager' in window) {
-                   reg.pushManager.getSubscription().then(sub => {
-                       if (!sub) {
-                           const btn = document.getElementById("push-btn");
-                           if(btn) btn.classList.remove("hidden");
-                       }
-                   });
-                }
-            })
-            .catch(() => null);
+			navigator.serviceWorker
+				.register("/static/sw.js")
+				.then((reg) => {
+					if ("PushManager" in window) {
+						reg.pushManager.getSubscription().then((sub) => {
+							if (!sub) {
+								const btn = document.getElementById("push-btn");
+								if (btn) btn.classList.remove("hidden");
+							}
+						});
+					}
+				})
+				.catch(() => null);
 		}
 
 		window.addEventListener("beforeinstallprompt", (e) => {
@@ -378,11 +384,11 @@ const App = {
 		this.i18n = {
 			en: {
 				appTitle: "One Question",
-                lndTitle: "One Question",
-                lnd1: "In a world of noise, we seek signal.",
-                lnd2: "Every Wednesday, a new question drops.",
-                lnd3: "Your answer is anonymous. The insight is collective.",
-                lndBtn: "Enter the Collective",
+				lndTitle: "One Question",
+				lnd1: "In a world of noise, we seek signal.",
+				lnd2: "Every Wednesday, a new question drops.",
+				lnd3: "Your answer is anonymous. The insight is collective.",
+				lndBtn: "Enter the Collective",
 				language: "Language",
 				installApp: "Install app",
 				toggleMode: "Dark/Light",
@@ -679,171 +685,174 @@ const App = {
 				minority: "Du bist in der Minderheit",
 				alignMost: "Du passt am meisten zu",
 				thanks: "Danke, dass du deine Stimme hinzugefügt hast.",
-                lndTitle: "Eine Frage",
-                lnd1: "In einer lauten Welt suchen wir das Wesentliche.",
-                lnd2: "Jeden Mittwoch eine neue Frage.",
-                lnd3: "Deine Antwort ist anonym. Die Erkenntnis ist kollektiv.",
-                lndBtn: "Dem Kollektiv beitreten"
+				lndTitle: "Eine Frage",
+				lnd1: "In einer lauten Welt suchen wir das Wesentliche.",
+				lnd2: "Jeden Mittwoch eine neue Frage.",
+				lnd3: "Deine Antwort ist anonym. Die Erkenntnis ist kollektiv.",
+				lndBtn: "Dem Kollektiv beitreten",
 			},
-            pt: {
-                appTitle: "Uma Pergunta",
-                language: "Idioma",
-                installApp: "Instalar app",
-                toggleMode: "Claro/Escuro",
-                toggleTheme: "Tema",
-                yourResponseLabel: "Sua resposta",
-                countryLabel: "País",
-                cityLabel: "Cidade",
-                ageLabel: "Idade",
-                genderLabel: "Gênero",
-                questionSuggestionLabel: "Sugestão de pergunta",
-                suggestedTypeLabel: "Tipo sugerido",
-                suggestedOptionsLabel: "Opções sugeridas",
-                locked: "Bloqueado",
-                thisWeek: "Esta semana",
-                weekOf: "Semana de",
-                autoLang: "Auto",
-                submit: "Enviar resposta",
-                privacy: "Anônimo. Agregado. Seguro.",
-                resultsTitle: "A voz coletiva",
-                resultsSubtitle: "Veja como você se compara.",
-                countdown: "Revela em",
-                endsAt: "Termina",
-                low: "Baixo",
-                high: "Alto",
-                responsePlaceholder: "Diga o que pensa...",
-                countryPlaceholder: "País (opcional)",
-                cityPlaceholder: "Cidade (opcional)",
-                agePlaceholder: "Idade (opcional)",
-                genderPlaceholder: "Gênero (opcional)",
-                unlockGate: "Desbloqueie os insights compartilhando sua resposta honesta.",
-                voicesHeard: "Vozes ouvidas",
-                topInsight: "Insight principal",
-                whereYouFit: "Onde você se encaixa",
-                alreadyAnswered: "Você já contribuiu.",
-                seeCompare: "Ver resultados ↓",
-                footer1: "Uma pergunta por semana. Até quarta-feira.",
-                footer2: "Uma Pergunta. Um Lema. Uma Terra.",
-                demographics: "Demografia opcional",
-                demographicsNote: "Apenas contagens agregadas.",
-                topCountries: "Países principais",
-                topCities: "Cidades principais",
-                gender: "Gênero",
-                age: "Idade",
-                suggestTitle: "Sua pergunta",
-                suggestNote: "Sem nomes. Se sua ideia for escolhida, você nunca será identificado.",
-                suggestBtn: "Enviar ideia",
-                suggestPlaceholder: "Qual pergunta você gostaria que todos respondessem?",
-                suggestType: "Tipo (opcional)",
-                typeFree: "Texto livre",
-                typeMC: "Múltipla escolha",
-                typeScale: "Escala (1–5)",
-                suggestOptions: "Opções de resposta (opcional)",
-                enterCountry: "Digite seu país",
-                enterCity: "Digite sua cidade",
-                pleaseSelect: "Selecione uma opção.",
-                pleaseChooseRating: "Escolha uma classificação.",
-                submissionFailed: "Falha no envio",
-                networkError: "Erro de rede",
-                writeMore: "Escreva um pouco mais.",
-                ideaFailed: "Não foi possível enviar.",
-                ideaReceived: "Ideia recebida. Obrigado.",
-                notEnoughData: "Dados insuficientes",
-                noMatches: "Sem correspondências",
-                keepTypingHint: "Continue digitando...",
-                majority: "Você está com a maioria",
-                minority: "Você está na minoria",
-                alignMost: "Você se alinha com",
-                thanks: "Obrigado por participar.",
+			pt: {
+				appTitle: "Uma Pergunta",
+				language: "Idioma",
+				installApp: "Instalar app",
+				toggleMode: "Claro/Escuro",
+				toggleTheme: "Tema",
+				yourResponseLabel: "Sua resposta",
+				countryLabel: "País",
+				cityLabel: "Cidade",
+				ageLabel: "Idade",
+				genderLabel: "Gênero",
+				questionSuggestionLabel: "Sugestão de pergunta",
+				suggestedTypeLabel: "Tipo sugerido",
+				suggestedOptionsLabel: "Opções sugeridas",
+				locked: "Bloqueado",
+				thisWeek: "Esta semana",
+				weekOf: "Semana de",
+				autoLang: "Auto",
+				submit: "Enviar resposta",
+				privacy: "Anônimo. Agregado. Seguro.",
+				resultsTitle: "A voz coletiva",
+				resultsSubtitle: "Veja como você se compara.",
+				countdown: "Revela em",
+				endsAt: "Termina",
+				low: "Baixo",
+				high: "Alto",
+				responsePlaceholder: "Diga o que pensa...",
+				countryPlaceholder: "País (opcional)",
+				cityPlaceholder: "Cidade (opcional)",
+				agePlaceholder: "Idade (opcional)",
+				genderPlaceholder: "Gênero (opcional)",
+				unlockGate:
+					"Desbloqueie os insights compartilhando sua resposta honesta.",
+				voicesHeard: "Vozes ouvidas",
+				topInsight: "Insight principal",
+				whereYouFit: "Onde você se encaixa",
+				alreadyAnswered: "Você já contribuiu.",
+				seeCompare: "Ver resultados ↓",
+				footer1: "Uma pergunta por semana. Até quarta-feira.",
+				footer2: "Uma Pergunta. Um Lema. Uma Terra.",
+				demographics: "Demografia opcional",
+				demographicsNote: "Apenas contagens agregadas.",
+				topCountries: "Países principais",
+				topCities: "Cidades principais",
+				gender: "Gênero",
+				age: "Idade",
+				suggestTitle: "Sua pergunta",
+				suggestNote:
+					"Sem nomes. Se sua ideia for escolhida, você nunca será identificado.",
+				suggestBtn: "Enviar ideia",
+				suggestPlaceholder:
+					"Qual pergunta você gostaria que todos respondessem?",
+				suggestType: "Tipo (opcional)",
+				typeFree: "Texto livre",
+				typeMC: "Múltipla escolha",
+				typeScale: "Escala (1–5)",
+				suggestOptions: "Opções de resposta (opcional)",
+				enterCountry: "Digite seu país",
+				enterCity: "Digite sua cidade",
+				pleaseSelect: "Selecione uma opção.",
+				pleaseChooseRating: "Escolha uma classificação.",
+				submissionFailed: "Falha no envio",
+				networkError: "Erro de rede",
+				writeMore: "Escreva um pouco mais.",
+				ideaFailed: "Não foi possível enviar.",
+				ideaReceived: "Ideia recebida. Obrigado.",
+				notEnoughData: "Dados insuficientes",
+				noMatches: "Sem correspondências",
+				keepTypingHint: "Continue digitando...",
+				majority: "Você está com a maioria",
+				minority: "Você está na minoria",
+				alignMost: "Você se alinha com",
+				thanks: "Obrigado por participar.",
 				lndTitle: "Uma Pergunta",
-                lnd1: "Em um mundo barulhento, buscamos sinal.",
-                lnd2: "Toda quarta-feira, uma nova pergunta.",
-                lnd3: "Sua resposta é anônima. O insight é coletivo.",
-                lndBtn: "Entrar no Coletivo"
-            },
-            hi: {
-                appTitle: "एक प्रश्न",
-                language: "भाषा",
-                installApp: "ऐप इंस्टॉल करें",
-                toggleMode: "लाइट/डार्क",
-                toggleTheme: "थीम",
-                yourResponseLabel: "आपकी प्रतिक्रिया",
-                countryLabel: "देश",
-                cityLabel: "शहर",
-                ageLabel: "आयु",
-                genderLabel: "लिंग",
-                questionSuggestionLabel: "प्रश्न सुझाव",
-                suggestedTypeLabel: "सुझाया गया प्रकार",
-                suggestedOptionsLabel: "सुझाए गए विकल्प",
-                locked: "लॉक किया गया",
-                thisWeek: "इस सप्ताह",
-                weekOf: "सप्ताह",
-                autoLang: "ऑटो",
-                submit: "उत्तर भेजें",
-                privacy: "गुमनाम। सुरक्षित।",
-                resultsTitle: "सामूहिक आवाज",
-                resultsSubtitle: "देखें कि आप समुदाय के बीच कहां खड़े हैं।",
-                countdown: "खुलासा में",
-                endsAt: "समाप्त",
-                low: "कम",
-                high: "ज्यादा",
-                responsePlaceholder: "अपने मन की बात कहें...",
-                countryPlaceholder: "देश (वैकल्पिक)",
-                cityPlaceholder: "शहर (वैकल्पिक)",
-                agePlaceholder: "आयु (वैकल्पिक)",
-                genderPlaceholder: "लिंग (वैकल्पिक)",
-                unlockGate: "सामुदायिक अंतर्दृष्टि अनलॉक करें।",
-                voicesHeard: "आवाजें सुनी गईं",
-                topInsight: "मुख्य अंतर्दृष्टि",
-                whereYouFit: "आप कहां फिट होते हैं",
-                alreadyAnswered: "आपने अपनी आवाज जोड़ दी है।",
-                seeCompare: "तुलना देखें ↓",
-                footer1: "हर सप्ताह एक प्रश्न। अगले बुधवार को मिलते हैं।",
-                footer2: "एक प्रश्न। एक आदर्श वाक्य। एक पृथ्वी।",
-                demographics: "वैकल्पिक जनसांख्यिकी",
-                demographicsNote: "केवल कुल गणना दिखाई गई है।",
-                topCountries: "शीर्ष देश",
-                topCities: "शीर्ष शहर",
-                gender: "लिंग",
-                age: "आयु",
-                suggestTitle: "आपका प्रश्न",
-                suggestNote: "कोई नाम नहीं।",
-                suggestBtn: "विचार भेजें",
-                suggestPlaceholder: "आप कौन सा प्रश्न पूछना चाहेंगे?",
-                suggestType: "प्रकार (वैकल्पिक)",
-                typeFree: "मुक्त पाठ",
-                typeMC: "बहुविकल्पी",
-                typeScale: "पैमाना (1-5)",
-                suggestOptions: "उत्तर विकल्प (वैकल्पिक)",
-                enterCountry: "देश दर्ज करें",
-                enterCity: "शहर दर्ज करें",
-                pleaseSelect: "कृपया चयन करें।",
-                pleaseChooseRating: "कृपया रेटिंग चुनें।",
-                submissionFailed: "विफल",
-                networkError: "नेटवर्क त्रुटि",
-                writeMore: "थोड़ा और लिखें।",
-                ideaFailed: "विचार नहीं भेजा जा सका।",
-                ideaReceived: "विचार प्राप्त हुआ। धन्यवाद।",
-                notEnoughData: "पर्याप्त डेटा नहीं",
-                noMatches: "कोई मेल नहीं",
-                keepTypingHint: "टाइप करते रहें...",
-                majority: "आप बहुमत के साथ हैं",
-                minority: "आप अल्पसंख्यक में हैं",
-                alignMost: "आप सबसे अधिक संरेखित करते हैं",
-                thanks: "भाग लेने के लिए धन्यवाद।",
+				lnd1: "Em um mundo barulhento, buscamos sinal.",
+				lnd2: "Toda quarta-feira, uma nova pergunta.",
+				lnd3: "Sua resposta é anônima. O insight é coletivo.",
+				lndBtn: "Entrar no Coletivo",
+			},
+			hi: {
+				appTitle: "एक प्रश्न",
+				language: "भाषा",
+				installApp: "ऐप इंस्टॉल करें",
+				toggleMode: "लाइट/डार्क",
+				toggleTheme: "थीम",
+				yourResponseLabel: "आपकी प्रतिक्रिया",
+				countryLabel: "देश",
+				cityLabel: "शहर",
+				ageLabel: "आयु",
+				genderLabel: "लिंग",
+				questionSuggestionLabel: "प्रश्न सुझाव",
+				suggestedTypeLabel: "सुझाया गया प्रकार",
+				suggestedOptionsLabel: "सुझाए गए विकल्प",
+				locked: "लॉक किया गया",
+				thisWeek: "इस सप्ताह",
+				weekOf: "सप्ताह",
+				autoLang: "ऑटो",
+				submit: "उत्तर भेजें",
+				privacy: "गुमनाम। सुरक्षित।",
+				resultsTitle: "सामूहिक आवाज",
+				resultsSubtitle: "देखें कि आप समुदाय के बीच कहां खड़े हैं।",
+				countdown: "खुलासा में",
+				endsAt: "समाप्त",
+				low: "कम",
+				high: "ज्यादा",
+				responsePlaceholder: "अपने मन की बात कहें...",
+				countryPlaceholder: "देश (वैकल्पिक)",
+				cityPlaceholder: "शहर (वैकल्पिक)",
+				agePlaceholder: "आयु (वैकल्पिक)",
+				genderPlaceholder: "लिंग (वैकल्पिक)",
+				unlockGate: "सामुदायिक अंतर्दृष्टि अनलॉक करें।",
+				voicesHeard: "आवाजें सुनी गईं",
+				topInsight: "मुख्य अंतर्दृष्टि",
+				whereYouFit: "आप कहां फिट होते हैं",
+				alreadyAnswered: "आपने अपनी आवाज जोड़ दी है।",
+				seeCompare: "तुलना देखें ↓",
+				footer1: "हर सप्ताह एक प्रश्न। अगले बुधवार को मिलते हैं।",
+				footer2: "एक प्रश्न। एक आदर्श वाक्य। एक पृथ्वी।",
+				demographics: "वैकल्पिक जनसांख्यिकी",
+				demographicsNote: "केवल कुल गणना दिखाई गई है।",
+				topCountries: "शीर्ष देश",
+				topCities: "शीर्ष शहर",
+				gender: "लिंग",
+				age: "आयु",
+				suggestTitle: "आपका प्रश्न",
+				suggestNote: "कोई नाम नहीं।",
+				suggestBtn: "विचार भेजें",
+				suggestPlaceholder: "आप कौन सा प्रश्न पूछना चाहेंगे?",
+				suggestType: "प्रकार (वैकल्पिक)",
+				typeFree: "मुक्त पाठ",
+				typeMC: "बहुविकल्पी",
+				typeScale: "पैमाना (1-5)",
+				suggestOptions: "उत्तर विकल्प (वैकल्पिक)",
+				enterCountry: "देश दर्ज करें",
+				enterCity: "शहर दर्ज करें",
+				pleaseSelect: "कृपया चयन करें।",
+				pleaseChooseRating: "कृपया रेटिंग चुनें।",
+				submissionFailed: "विफल",
+				networkError: "नेटवर्क त्रुटि",
+				writeMore: "थोड़ा और लिखें।",
+				ideaFailed: "विचार नहीं भेजा जा सका।",
+				ideaReceived: "विचार प्राप्त हुआ। धन्यवाद।",
+				notEnoughData: "पर्याप्त डेटा नहीं",
+				noMatches: "कोई मेल नहीं",
+				keepTypingHint: "टाइप करते रहें...",
+				majority: "आप बहुमत के साथ हैं",
+				minority: "आप अल्पसंख्यक में हैं",
+				alignMost: "आप सबसे अधिक संरेखित करते हैं",
+				thanks: "भाग लेने के लिए धन्यवाद।",
 				lndTitle: "एक प्रश्न",
-                lnd1: "शोर की दुनिया में, हम संकेत तलाशते हैं।",
-                lnd2: "हर बुधवार, एक नया सवाल।",
-                lnd3: "आपका उत्तर गुमनाम है। अंतर्दृष्टि सामूहिक है।",
-                lndBtn: "सामूहिक में शामिल हों"
-            },
+				lnd1: "शोर की दुनिया में, हम संकेत तलाशते हैं।",
+				lnd2: "हर बुधवार, एक नया सवाल।",
+				lnd3: "आपका उत्तर गुमनाम है। अंतर्दृष्टि सामूहिक है।",
+				lndBtn: "सामूहिक में शामिल हों",
+			},
 			ar: {
 				appTitle: "سؤال واحد",
-                lndTitle: "سؤال واحد",
-                lnd1: "في عالم من الضوضاء، نبحث عن إشارة.",
-                lnd2: "كل يوم أربعاء، سؤال جديد.",
-                lnd3: "إجابتك مجهولة. الرؤية جماعية.",
-                lndBtn: "انضم إلى المجموعة",
+				lndTitle: "سؤال واحد",
+				lnd1: "في عالم من الضوضاء، نبحث عن إشارة.",
+				lnd2: "كل يوم أربعاء، سؤال جديد.",
+				lnd3: "إجابتك مجهولة. الرؤية جماعية.",
+				lndBtn: "انضم إلى المجموعة",
 				language: "اللغة",
 				installApp: "تثبيت التطبيق",
 				toggleMode: "فاتح/داكن",
@@ -1285,17 +1294,17 @@ const App = {
 			citiesByCountry: {},
 		};
 
-        // Load exhaustive list
-        fetch("/static/countries.json")
-            .then(r => r.json())
-            .then(data => {
-                this.geo.citiesByCountry = data;
-                this.geo.countries = Object.keys(data).sort();
-            })
-            .catch(() => {
-                // Fallback or silent fail
-                console.warn("Could not load geo data.");
-            });
+		// Load exhaustive list
+		fetch("/static/countries.json")
+			.then((r) => r.json())
+			.then((data) => {
+				this.geo.citiesByCountry = data;
+				this.geo.countries = Object.keys(data).sort();
+			})
+			.catch(() => {
+				// Fallback or silent fail
+				console.warn("Could not load geo data.");
+			});
 
 		this.combos = {};
 
@@ -1489,11 +1498,10 @@ const App = {
 	},
 
 	async loadData() {
-        const lang = this.state.lang || "en";
+		const lang = this.state.lang || "en";
 		try {
 			const res = await fetch(`/api/home?lang=${lang}`);
 			const data = await res.json();
-
 
 			document.getElementById("loader").classList.add("hidden");
 
@@ -1774,6 +1782,12 @@ const App = {
 		results.classList.remove("hidden");
 		results.classList.add("visible");
 
+		// Trigger the "Join Inner Circle" Fly-in after a short delay
+		// This puts it "in their face" dynamically.
+		setTimeout(() => {
+			this.triggerSubscribeFlyIn();
+		}, 600);
+
 		if (window.anime) {
 			window.anime({
 				targets: results,
@@ -1785,6 +1799,35 @@ const App = {
 		}
 
 		this.fetchResults();
+	},
+
+	triggerSubscribeFlyIn() {
+		const card = document.getElementById("subscribe-card");
+		if (!card) return;
+
+		// Create backdrop
+		const backdrop = document.createElement("div");
+		backdrop.className = "fly-in-backdrop";
+		document.body.appendChild(backdrop);
+
+		// Move status/errors inside card needs to be visible, so ensure z-index
+		// Add class
+		card.classList.add("fly-in");
+
+		// Handling close
+		const close = () => {
+			card.classList.remove("fly-in");
+			card.style.animation = "none"; // reset
+			backdrop.classList.add("fade-out"); // you'd need css for fade-out or just remove
+			setTimeout(() => {
+				if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+			}, 300);
+		};
+
+		backdrop.onclick = close;
+
+		// Optional: Add a close button if not present?
+		// For now backdrop click is standard "modal close" behavior.
 	},
 
 	async fetchResults() {
@@ -2090,78 +2133,77 @@ const App = {
 		const email = document.getElementById("sub-email").value.trim();
 		const phone = document.getElementById("sub-phone").value.trim();
 		const status = document.getElementById("sub-status");
-        
-        status.textContent = "Subscribing...";
-        status.classList.remove("error", "success");
+
+		status.textContent = "Subscribing...";
+		status.classList.remove("error", "success");
 
 		try {
 			const res = await fetch("/api/subscribe", {
 				method: "POST",
 				body: JSON.stringify({ email, phone }),
 			});
-            const data = await res.json();
-            
+			const data = await res.json();
+
 			if (!res.ok) throw new Error(data.error || "Failed to subscribe");
 
 			status.textContent = "You’re on the list.";
 			status.classList.add("success");
-            document.getElementById("subscribe-form").reset();
+			document.getElementById("subscribe-form").reset();
 		} catch (e) {
 			status.textContent = e.message;
 			status.classList.add("error");
 		}
 	},
 
-    async enablePushNotifications() {
-        const btn = document.getElementById("push-btn");
-        const status = document.getElementById("push-status");
-        
-        if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-             status.textContent = "Push notifications not supported.";
-             return;
-        }
+	async enablePushNotifications() {
+		const btn = document.getElementById("push-btn");
+		const status = document.getElementById("push-status");
 
-        try {
-            const reg = await navigator.serviceWorker.ready;
-            const sub = await reg.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: await this.getVapidKey()
-            });
-            
-             await fetch("/api/subscribe-push", {
-                method: "POST",
-                body: JSON.stringify({ subscription: sub }),
-            });
-            
-            btn.classList.add("hidden");
-            status.textContent = "Notifications enabled!";
-            status.classList.add("success");
+		if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+			status.textContent = "Push notifications not supported.";
+			return;
+		}
 
-        } catch (e) {
-            console.error(e);
-            status.textContent = "Could not enable notifications.";
-            status.classList.add("error");
-        }
-    },
+		try {
+			const reg = await navigator.serviceWorker.ready;
+			const sub = await reg.pushManager.subscribe({
+				userVisibleOnly: true,
+				applicationServerKey: await this.getVapidKey(),
+			});
 
-    async getVapidKey() {
-        const res = await fetch("/api/vapid-public-key");
-        const data = await res.json();
-        return this.urlBase64ToUint8Array(data.publicKey);
-    },
+			await fetch("/api/subscribe-push", {
+				method: "POST",
+				body: JSON.stringify({ subscription: sub }),
+			});
 
-    urlBase64ToUint8Array(base64String) {
-        const padding = '='.repeat((4 - base64String.length % 4) % 4);
-        const base64 = (base64String + padding)
-            .replace(/-/g, '+')
-            .replace(/_/g, '/');
-        const rawData = window.atob(base64);
-        const outputArray = new Uint8Array(rawData.length);
-        for (let i = 0; i < rawData.length; ++i) {
-            outputArray[i] = rawData.charCodeAt(i);
-        }
-        return outputArray;
-    },
+			btn.classList.add("hidden");
+			status.textContent = "Notifications enabled!";
+			status.classList.add("success");
+		} catch (e) {
+			console.error(e);
+			status.textContent = "Could not enable notifications.";
+			status.classList.add("error");
+		}
+	},
+
+	async getVapidKey() {
+		const res = await fetch("/api/vapid-public-key");
+		const data = await res.json();
+		return this.urlBase64ToUint8Array(data.publicKey);
+	},
+
+	urlBase64ToUint8Array(base64String) {
+		const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+		const base64 = (base64String + padding)
+			.replace(/-/g, "+")
+			.replace(/_/g, "/");
+		const rawData = window.atob(base64);
+		const outputArray = new Uint8Array(rawData.length);
+		for (let i = 0; i < rawData.length; ++i) {
+			outputArray[i] = rawData.charCodeAt(i);
+		}
+		return outputArray;
+	},
 };
 
 window.addEventListener("DOMContentLoaded", () => {
