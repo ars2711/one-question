@@ -245,6 +245,8 @@ def migrate_db(conn: DBAdapter) -> None:
             conn.execute("ALTER TABLE weeks ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0")
         if "locked_at" not in cols:
             conn.execute("ALTER TABLE weeks ADD COLUMN locked_at TEXT")
+        if "archived_response_count" not in cols:
+            conn.execute("ALTER TABLE weeks ADD COLUMN archived_response_count INTEGER DEFAULT NULL")
 
     # responses: structured fields + anonymous safety fields
     if "responses" in existing_tables:

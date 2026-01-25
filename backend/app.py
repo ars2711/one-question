@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import os
 import hashlib
+import json
 import secrets
 import sys
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 from flask import Flask, jsonify, make_response, redirect, render_template, request, session, url_for, g
@@ -329,7 +331,7 @@ def create_app() -> Flask:
     def _get_current_week_row(conn) -> Any:
         return conn.execute(
             """
-            SELECT id, week_start_date, question_text, question_type, expires_at, is_locked, locked_at
+            SELECT id, week_start_date, question_text, question_type, expires_at, is_locked, locked_at, is_current
             FROM weeks
             WHERE is_current = 1
             LIMIT 1
@@ -339,7 +341,7 @@ def create_app() -> Flask:
     def _get_last_week_row(conn) -> Any:
         return conn.execute(
             """
-            SELECT id, week_start_date, question_text, question_type, expires_at, is_locked, locked_at
+            SELECT id, week_start_date, question_text, question_type, expires_at, is_locked, locked_at, is_current
             FROM weeks
             WHERE is_current = 0
             ORDER BY week_start_date DESC
@@ -378,6 +380,26 @@ def create_app() -> Flask:
 
     def _get_week_aggregate(conn, week_row) -> dict:
         week_id = int(week_row["id"])
+        
+        # Check for archive first if not current.
+        # Week row should have 'is_current'. Only rely on file if NOT current.
+        try:
+            is_current = bool(dict(week_row).get("is_current", 0))
+        except Exception:
+            # Fallback if row conversion fails
+            is_current = False
+
+        if not is_current:
+             data_dir = Path(os.path.join(os.path.dirname(__file__), "data"))
+             file_path = data_dir / f"week_{week_id}.json"
+             if file_path.exists():
+                 try:
+                     with open(file_path, "r", encoding="utf-8") as f:
+                         data = json.load(f)
+                         return data.get("aggregates", {})
+                 except Exception:
+                     pass
+
         qtype = (week_row["question_type"] or "free_text").strip()
 
         if qtype == "multiple_choice":
@@ -1062,7 +1084,7 @@ def create_app() -> Flask:
             weeks = conn.execute(
                 """
                 SELECT w.id, w.week_start_date, w.question_text, w.question_type, w.is_current, w.is_locked,
-                       (SELECT COUNT(*) FROM responses r WHERE r.week_id = w.id) AS response_count
+                       COALESCE(w.archived_response_count, (SELECT COUNT(*) FROM responses r WHERE r.week_id = w.id)) AS response_count
                 FROM weeks w
                 ORDER BY w.week_start_date DESC
                 LIMIT 12
@@ -1071,7 +1093,8 @@ def create_app() -> Flask:
 
             trend = conn.execute(
                 """
-                SELECT w.week_start_date AS week_start_date, COUNT(r.id) AS response_count
+                SELECT w.week_start_date AS week_start_date,
+                       COALESCE(w.archived_response_count, COUNT(r.id)) AS response_count
                 FROM weeks w
                 LEFT JOIN responses r ON r.week_id = w.id
                 GROUP BY w.id
@@ -1389,6 +1412,60 @@ def create_app() -> Flask:
                 (week_id, opt, idx, now),
             )
 
+    def _archive_week_data(conn, week_row) -> None:
+        """Move responses to JSON file and delete from DB to save space."""
+        if not week_row:
+            return
+            
+        week_id = week_row["id"]
+        
+        # 1. Calculate and capture aggregates (insights, stats)
+        # We need to ensure we have the aggregated data before deleting raw rows.
+        aggregates = _get_week_aggregate(conn, week_row)
+        
+        # 2. Fetch raw responses for archival
+        rows = conn.execute(
+            "SELECT * FROM responses WHERE week_id = ?",
+            (week_id,),
+        ).fetchall()
+        
+        if not rows:
+            # No responses to archive, but we still might want to mark it? 
+            # If no responses, no space taken. But let's stay consistent.
+            return
+
+        # Convert rows (sqlite3.Row) to dicts
+        raw_responses = [dict(r) for r in rows]
+        
+        archive_data = {
+            "week_id": week_id,
+            "archived_at": db.utc_now_iso(),
+            "aggregates": aggregates,
+            "responses": raw_responses
+        }
+        
+        # 3. Save to JSON file
+        data_dir = Path(os.path.join(os.path.dirname(__file__), "data"))
+        data_dir.mkdir(parents=True, exist_ok=True)
+        file_path = data_dir / f"week_{week_id}.json"
+        
+        try:
+            with open(file_path, "w", encoding="utf-8") as f:
+                json.dump(archive_data, f, ensure_ascii=False, indent=2)
+                
+            # 4. Save count to weeks table for efficient stats
+            count = len(raw_responses)
+            conn.execute(
+                "UPDATE weeks SET archived_response_count = ? WHERE id = ?",
+                (count, week_id),
+            )
+            
+            # 5. Delete from DB only if save was successful
+            conn.execute("DELETE FROM responses WHERE week_id = ?", (week_id,))
+            print(f"Archived {count} responses for week {week_id} to {file_path}")
+        except Exception as e:
+            print(f"Failed to archive week {week_id}: {e}")
+
     def _roll_or_update_week(question_text: str, question_type: str, options: list[str]) -> tuple[bool, int]:
         """Return (rolled, week_id).
 
@@ -1437,7 +1514,9 @@ def create_app() -> Flask:
                 return False, int(current["id"])
 
             # Rollover / New Question:
-            # 1. Lock previous (even if it was created today)
+            # 1. Archive previous data and lock
+            _archive_week_data(conn, current)
+
             conn.execute(
                 "UPDATE weeks SET is_current = 0, is_locked = 1, locked_at = ? WHERE id = ?",
                 (db.utc_now_iso(), current["id"]),
