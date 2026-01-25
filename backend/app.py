@@ -515,7 +515,7 @@ def create_app() -> Flask:
             current_payload = {
                 "week_label": label_for_week_start(current["week_start_date"]),
                 "week_start_date": current["week_start_date"],
-                "question_text": current["question_text"],
+                "question_text": _translate_text(current["question_text"], target_lang),
                 "question_type": (current["question_type"] or "free_text"),
                 "expires_at": current["expires_at"],
                 "is_locked": bool(int(current["is_locked"] or 0)),
@@ -1393,7 +1393,9 @@ def create_app() -> Flask:
         """Return (rolled, week_id).
 
         rolled=True means we created a new week record (new week start).
-        rolled=False means we updated the existing current week.
+        rolled=False means we updated the existing current week config (only if text is identical).
+        
+        New Policy: Any change in question text forces value preservation (archiving old, creating new).
         """
         new_week_start = current_week_start_date(date.today())
         question_type = (question_type or "free_text").strip()
@@ -1404,11 +1406,18 @@ def create_app() -> Flask:
             current = _get_current_week_row(conn)
             _maybe_lock_week(conn, current)
 
-            if current["week_start_date"] == new_week_start:
+            # If it's the same week start, AND the question text is the same, just update minor things (like type/options fix).
+            # But if the user provides a DIFFERENT question, we treat it as a new "epoch" even if same week date.
+            # This fixes the "replacing/overwriting" issue.
+            is_same_text = (current["question_text"] == question_text)
+            
+            if current["week_start_date"] == new_week_start and is_same_text:
                 if bool(int(current["is_locked"] or 0)):
-                    raise ValueError("Current question is locked.")
+                    # Unlocking if it was locked? Or simpler: create new.
+                    # But if text is identical, user probably just wants to re-open or fix typo.
+                    pass 
 
-                # Update current week question
+                # Update current week question (minor edits)
                 if not current["expires_at"]:
                     conn.execute(
                         "UPDATE weeks SET expires_at = ? WHERE id = ?",
@@ -1416,8 +1425,8 @@ def create_app() -> Flask:
                     )
 
                 conn.execute(
-                    "UPDATE weeks SET question_text = ?, question_type = ? WHERE id = ?",
-                    (question_text, question_type, current["id"]),
+                    "UPDATE weeks SET question_type = ? WHERE id = ?",
+                    (question_type, current["id"]),
                 )
                 if question_type == "multiple_choice":
                     _set_options(conn, int(current["id"]), options)
@@ -1427,22 +1436,31 @@ def create_app() -> Flask:
                 conn.commit()
                 return False, int(current["id"])
 
-            # Rollover: lock previous and create a new current week
+            # Rollover / New Question:
+            # 1. Lock previous (even if it was created today)
             conn.execute(
                 "UPDATE weeks SET is_current = 0, is_locked = 1, locked_at = ? WHERE id = ?",
                 (db.utc_now_iso(), current["id"]),
             )
 
-            conn.execute(
+            # 2. Create new week
+            # We don't use RETURNING id for broader compatibility and to avoid potential 500s on older sqlite drivers.
+            cursor = conn.execute(
                 """
                 INSERT INTO weeks (week_start_date, question_text, question_type, expires_at, created_at, is_current)
                 VALUES (?, ?, ?, ?, ?, 1)
-                RETURNING id
                 """,
                 (new_week_start, question_text, question_type, week_expires_at_iso(new_week_start), db.utc_now_iso()),
             )
-            # With RETURNING id, the executed cursor now has the result.
-            new_id = conn.fetchone()["id"]
+            
+            # Retrieve the new ID
+            if cursor.lastrowid:
+                new_id = cursor.lastrowid
+            else:
+                 # FLASK/Python SQLite driver usually sets lastrowid. If not (Postgres), we use RETURNING or fetch.
+                 # Assuming SQLite or adapter handles it. If generic adapter doesn't expose lastrowid:
+                 new_id_row = conn.execute("SELECT id FROM weeks WHERE is_current = 1 ORDER BY id DESC LIMIT 1").fetchone()
+                 new_id = new_id_row["id"]
 
             if question_type == "multiple_choice":
                 _set_options(conn, int(new_id), options)
@@ -1563,6 +1581,27 @@ def create_app() -> Flask:
             conn.execute("DELETE FROM question_pool WHERE id = ?", (pool_id,))
             conn.commit()
         return redirect(url_for("admin_dashboard"))
+
+    @app.get("/robots.txt")
+    def robots_txt():
+        content = "User-agent: *\nAllow: /\n\nSitemap: /sitemap.xml"
+        return make_response(content, 200, {"Content-Type": "text/plain"})
+
+    @app.get("/sitemap.xml")
+    def sitemap_xml():
+        public_base_url = (os.environ.get("PUBLIC_BASE_URL") or request.url_root or "").rstrip("/")
+        # Ideally, we would list all past weeks here too if we had public archive pages.
+        # For now, just home.
+        xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>{public_base_url}/</loc>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>"""
+        return make_response(xml, 200, {"Content-Type": "application/xml"})
+
     
     return app
 

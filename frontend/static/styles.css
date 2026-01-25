@@ -1014,4 +1014,25 @@ body::before {
     color: var(--text-secondary);
     font-size: 12px;
 }
+
+/* Highlight Card (Put it in their face) */
+.highlight-card {
+    border: 1px solid var(--primary-color);
+    box-shadow: 0 0 20px var(--primary-glow);
+    animation: pulse-border 3s infinite;
+    transform: scale(1.02);
+}
+
+@keyframes pulse-border {
+    0% { box-shadow: 0 0 10px var(--primary-glow); }
+    50% { box-shadow: 0 0 25px rgba(59, 130, 246, 0.5); }
+    100% { box-shadow: 0 0 10px var(--primary-glow); }
+}
+
+.highlight-card .suggest-title {
+    font-size: 1.5rem;
+    color: var(--primary-color);
+    text-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
+}
+
 ```
